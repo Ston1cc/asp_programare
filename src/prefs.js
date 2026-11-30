@@ -199,7 +199,7 @@ export function buildSettingsSummary() {
   return [
     `⚙️ *${escapeMarkdownV2('Setările tale')}*`,
     '',
-    escapeMarkdownV2('Apasă un buton ca să pornești/oprești. Doar ce e ✅ apare la /acum și în alertele automate. Filialele se aplică doar la practic. Cu „Până la" și/sau „Ultimul examen" setat, primești alertă pentru orice loc nou eliberat în acea fereastră, nu doar pentru cele mai devreme. „Ultimul examen" ascunde datele pe care nu le poți rezerva încă (teoretic: 5 zile, practic: 10 zile după examen).'),
+    escapeMarkdownV2('Apasă un buton ca să pornești/oprești. Doar ce e ✅ apare la /acum și în alertele automate. Filialele se aplică doar la practic. „Până la" limitează alertele la date până în ziua aleasă. Cu „Ultimul examen" setat, primești alertă pentru orice loc nou eliberat de la prima dată rezervabilă încolo (teoretic: 5 zile, practic: 10 zile după examen), nu doar pentru cele mai devreme; datele dinainte sunt ascunse. Fără „Ultimul examen" primești doar alertele pentru date mai devreme decât cele știute.'),
   ].join('\n');
 }
 

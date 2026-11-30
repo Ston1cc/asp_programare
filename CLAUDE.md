@@ -41,7 +41,7 @@ because they have fundamentally different latency requirements.
   out the rest of the interval before its first iteration — without this, every handoff (~4×/day)
   did a duplicate check, ~36 wasted ASP requests/day. Each iteration `git pull`s first, so a push
   takes effect on the next check; state is committed at most hourly (not per iteration) and at
-  loop end. **Interval history (65 → 30 → 10 min, changed 21.11.2026 at the owner's request):** 10 min = 144 runs/day × (number of *active* categories from `/setari`); with all 8 that is 1152 requests/day, far above the observed quota, so it only fits with few active categories (2 → 288/day, needs the backup identity; 1 → 144/day fits one IDNP). If more categories are re-enabled the quota runs out early in the day (circuit breaker below stops requests until 00:00 UTC; the backup identity, if configured, takes over). It was 65 min because: the daily ASP quota is per IDNP and on 18.10.2026 it started
+  loop end. **Cadence (changed 30.11.2026): budget-driven.** `nextIntervalSeconds` = `budgetInterval` (`stats.js`) = `86400 × activeCategories ÷ budget` clamped to [3 min, 7200 s] (budget 160 per IDNP, ×2 with the backup identity): 1 category ≈ 9 min, 2 ≈ 18, 4 ≈ 36, 8 ≈ 72. Once the hourly adaptive schedule has ≥20 openings it takes over (same budget, spread by hour); `INTERVAL_SECONDS` only applies with `ADAPTIVE_CADENCE=off`. If the day's budget is used up the loop waits until 00:00 UTC (capped at 7200 s). **Earlier history (65 → 30 → 10 min, 21.11.2026):** 10 min = 144 runs/day × (number of *active* categories from `/setari`); with all 8 that is 1152 requests/day, far above the observed quota, so it only fits with few active categories (2 → 288/day, needs the backup identity; 1 → 144/day fits one IDNP). If more categories are re-enabled the quota runs out early in the day (circuit breaker below stops requests until 00:00 UTC; the backup identity, if configured, takes over). It was 65 min because: the daily ASP quota is per IDNP and on 18.10.2026 it started
   rejecting at the 182nd request (181 accepted) with checks every 15 min (768/day); at 65 min that
   is 22 runs × 8 = 176/day, leaving a small margin for the owner's `/acum` (8 requests each, same
   IDNP, *not* counted in `aspDaily`). Real quota is therefore somewhere ≥181, likely ~200. Fetches all monitored targets, diffs against `state/slots.json`
@@ -119,10 +119,10 @@ because they have fundamentally different latency requirements.
   NOTIFY_SECRET` (a fresh secret set in both Vercel and GitHub; constant-time compare via
   `src/secret.js`). The key never leaves Vercel and `index.js` stays zero-dependency. A
   Redis lock (`checker:guests:lock`, 150s TTL) stops two overlapping runs from double-sending.
-  **Guests are throttled to ≥65 min** (`guestDueForCheck`, `GUEST_MIN_INTERVAL_MS` in `guests.js`, 1 min jitter
-  tolerance, from the guest state's `lastRun`) although the CI loop — and the owner — run every 10 min: each guest
-  has their own ~181–200 requests/day quota, and 8 categories × 144 runs would exhaust it by midday. The loop
-  steps in 10-min strides, so the effective guest cadence is ~70 min.
+  **Guests are throttled per their own budget** (changed 30.11.2026; was a fixed 65 min): `guestIntervalMs(prefs)` = `budgetInterval` over `selectCategories(prefs)` with `BUDGET_PER_IDNP`, checked by `guestDueForCheck(state, now, intervalMs)` in `guests.js` (1 min jitter
+  tolerance, from the guest state's `lastRun`; prefs are loaded before the due check): each guest has their own ~181–200
+  requests/day quota. A guest is only reached when the CI loop ticks (owner's cadence), so a 1-category guest can't be
+  checked faster than the owner's interval.
   **The opt-out must stay visible:** every automatic guest message ends with "Nu mai vrei
   notificări automate? Apasă /notificari" (`OPT_OUT_FOOTER`; the very first message uses
   `FIRST_RUN_FOOTER`, which explains what they'll receive), the registration-complete
@@ -284,8 +284,8 @@ because they have fundamentally different latency requirements.
   back to the *faster* fixed interval). Budget = `ASP_DAILY_BUDGET` or `BUDGET_PER_IDNP` (160, under the
   observed ~181–200 quota) × configured identities. `src/index.js` stores `state.nextIntervalSeconds` (and
   `state.schedule` for `/statistici`); `ci-loop.sh` reads it after each run instead of the fixed
-  `INTERVAL_SECONDS` (also for the first wait of a new job). It falls back to the fixed interval when there
-  is not enough data, with `ADAPTIVE_CADENCE=off`, or on any invalid value; once the day's quota budget is
+  `INTERVAL_SECONDS` (also for the first wait of a new job). With too little data it uses `budgetInterval` (see Cadence above) instead of a fixed
+  interval; `ADAPTIVE_CADENCE=off` or an invalid value falls back to `INTERVAL_SECONDS`; once the day's quota budget is
   used up it slows to 30 min until 00:00 UTC. If the budget can't afford even one run per 30 min (e.g. all 8
   categories on one IDNP) the cold-hour intervals exceed 30 min — that is the budget talking. Detection
   hour is only as precise as the cadence, and a day that vanishes and reappears counts as an opening, so
@@ -367,8 +367,9 @@ A new date is one of three things, each handled differently:
    17.10.2026: only "earlier than before" matters, and at a 15-min cadence the extra
    messages were noise). `computeDiff` still returns `newLaterDays` and still tracks them
    in `slots`; `checkPerson` passes `newLaterDays: []` to `buildAlertMessage` **unless the
-   chat has a date window** (`/setari` → "Până la" `prefs.before` and/or "Ultimul examen"
-   `prefs.lastExam`, see `hasDateWindow`): then every newly-freed day inside the window is alerted,
+   chat set "Ultimul examen"** (`/setari` → `prefs.lastExam`; changed 30.11.2026: "Până la" `prefs.before` alone no
+   longer enables it, it only caps the range): then every newly-freed day from the earliest bookable date on (≤ `before`
+   if set, and not beyond the horizon, point 4) is alerted,
    even if not a new record (`applyPrefsToEvents` cuts anything outside it). A slot that
    disappears and reappears counts as new again. `lastExam` + `MIN_GAP_DAYS` (`prefs.js`:
    teoretic 5 days, practic 10 — retake gap after an exam) gives a per-type earliest bookable date
@@ -376,6 +377,13 @@ A new date is one of three things, each handled differently:
    display-only like all prefs. The date prompts share `pending:<chatId>` steps `prefBefore` /
    `prefLastExam`, handled by `handlePrefDate` in the webhook.
 3. A previously-seen date disappears → no alert, only reflected in the next heartbeat.
+4. **Calendar horizon (30.11.2026):** a day later than the latest day ever seen for that category
+   (`state.horizon[key]`, sticky: only grows, survives that day being booked) is never alerted — not even with a date
+   window set. ASP extending its calendar, or the month rollover in `filterCurrentAndNextMonth`, is not a freed slot.
+   `computeDiff` returns these as `horizonDays` (log only) and keeps them in `slots`/`earliest`, so the summary and
+   `/acum` still show them; they are excluded from `events`, hence also from the stats/adaptive schedule. An old
+   state without `horizon` derives it from the saved `slots` (no burst after deploy); a category that never had any day
+   (`prevHorizon === null`) still alerts on its first. `forgetCategories` drops the horizon with the rest.
 
 This is intentional, not an oversight — this project is about surfacing "you can book
 sooner than before", not raw diffing of every open/close event.

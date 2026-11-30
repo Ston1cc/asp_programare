@@ -152,6 +152,19 @@ export function computeSchedule({ stats, budget, categoriesPerRun }) {
   return { active: true, samples, runsPerDay, intervals };
 }
 
+/**
+ * Cadenta dictata doar de buget: o rulare citeste `categoriesPerRun` categorii = atatea cereri
+ * `dates`, deci in `budget` cereri/zi incap budget / categoriesPerRun rulari -> un interval de
+ * 86400 * categoriesPerRun / budget secunde. 1 categorie = cat de des permite cota; fiecare
+ * categorie in plus rareste verificarile. Limitat la [MIN_INTERVAL, HARD_MAX_INTERVAL]; fara nicio
+ * categorie activa nu se cere nimic de la ASP, doar se reciteste /setari (MAX_INTERVAL).
+ */
+export function budgetInterval({ budget, categoriesPerRun }) {
+  if (!(categoriesPerRun > 0)) return MAX_INTERVAL_SECONDS;
+  const raw = Math.ceil((86_400 * categoriesPerRun) / Math.max(1, budget));
+  return Math.min(HARD_MAX_INTERVAL_SECONDS, Math.max(MIN_INTERVAL_SECONDS, raw));
+}
+
 /** Intervalul (secunde) pana la urmatoarea rulare, dupa ora locala curenta; null daca programul nu e activ. */
 export function intervalFor(schedule, now = new Date()) {
   if (!schedule?.active) return null;
@@ -225,7 +238,10 @@ export function buildStatsMessage({ stats, schedule, now = new Date(), nextInter
     lines.push(escapeMarkdownV2(`Cel mai des: ${hot}`));
     if (nextIntervalSeconds) lines.push(escapeMarkdownV2(`Acum: la ~${Math.round(nextIntervalSeconds / 60)} min între verificări.`));
   } else {
-    lines.push(`⏱ ${escapeMarkdownV2(`Cadență fixă încă: adun date (${samples}/${MIN_SAMPLES} deschideri) înainte să o fac adaptivă.`)}`);
+    const base = nextIntervalSeconds
+      ? `Cadență după buget: la ~${Math.round(nextIntervalSeconds / 60)} min între verificări (depinde de câte categorii urmărești).`
+      : 'Cadență după buget.';
+    lines.push(`⏱ ${escapeMarkdownV2(`${base} Adun date (${samples}/${MIN_SAMPLES} deschideri) înainte să o fac și pe ore.`)}`);
   }
   return lines.join('\n');
 }

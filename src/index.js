@@ -12,7 +12,15 @@ import { fetchCategoryDates, RateLimitError } from './asp.js';
 import { sendTelegramMessage, BOOKING_KEYBOARD } from './telegram.js';
 import { checkPerson } from './check.js';
 import { DEFAULT_PREFS, normalizePrefs, selectCategories } from './prefs.js';
-import { BUDGET_PER_IDNP, MAX_INTERVAL_SECONDS, computeSchedule, intervalFor, recordOpenings } from './stats.js';
+import {
+  BUDGET_PER_IDNP,
+  HARD_MAX_INTERVAL_SECONDS,
+  MAX_INTERVAL_SECONDS,
+  budgetInterval,
+  computeSchedule,
+  intervalFor,
+  recordOpenings,
+} from './stats.js';
 
 const STATE_PATH = fileURLToPath(new URL('../state/slots.json', import.meta.url));
 const FAILURE_THRESHOLD = 3;
@@ -153,12 +161,20 @@ async function runOwner(config, now, cache) {
     const schedule = computeSchedule({ stats: nextState.stats, budget, categoriesPerRun: selectedCount });
     const usedToday = nextState.aspDaily.count + nextState.aspDailyBackup.count;
     nextState.schedule = schedule;
-    // Bugetul zilei consumat deja -> incetinim la maximum pana la resetul de la 00:00 UTC.
-    nextState.nextIntervalSeconds = usedToday >= budget ? MAX_INTERVAL_SECONDS : intervalFor(schedule, now);
+    // Orarul pe ore (dupa ce sunt destule date) sau, pana atunci, doar bugetul: cereri/zi impartite
+    // la categoriile active -- 1 categorie = cat de des permite cota, mai multe = mai rar.
+    const byBudget = budgetInterval({ budget, categoriesPerRun: selectedCount });
+    if (usedToday >= budget && selectedCount > 0) {
+      // Bugetul zilei consumat deja -> asteptam resetul de la 00:00 UTC (plafonat la maximul
+      // acceptat de ci-loop.sh; apoi se reia, iar circuit breaker-ul 429 acopera restul).
+      const untilReset = Math.ceil((Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1) - now.getTime()) / 1000);
+      nextState.nextIntervalSeconds = Math.min(HARD_MAX_INTERVAL_SECONDS, Math.max(MAX_INTERVAL_SECONDS, untilReset));
+    } else {
+      nextState.nextIntervalSeconds = intervalFor(schedule, now) ?? byBudget;
+    }
     console.log(
-      schedule.active
-        ? `cadenta adaptiva: urmatoarea verificare in ~${nextState.nextIntervalSeconds}s (buget ${budget} cereri/zi, ${schedule.samples} deschideri observate).`
-        : `cadenta fixa: adun date pentru orarul adaptiv (${schedule.samples} deschideri observate).`,
+      `cadenta ${schedule.active ? 'adaptiva (pe ore)' : 'dupa buget'}: urmatoarea verificare in ~${nextState.nextIntervalSeconds}s ` +
+        `(${selectedCount} categorii, buget ${budget} cereri/zi, ${usedToday} folosite azi, ${schedule.samples} deschideri observate).`,
     );
   }
 

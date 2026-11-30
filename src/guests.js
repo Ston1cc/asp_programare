@@ -9,7 +9,8 @@
 
 import { checkPerson } from './check.js';
 import { EMPTY_STATE } from './state.js';
-import { normalizePrefs } from './prefs.js';
+import { normalizePrefs, selectCategories } from './prefs.js';
+import { BUDGET_PER_IDNP, budgetInterval } from './stats.js';
 import { buildRateLimitMessage, escapeMarkdownV2 } from './format.js';
 import { sendTelegramMessage, REGISTERED_KEYBOARD, BOOKING_KEYBOARD } from './telegram.js';
 import { hasValidConsent, buildConsentPrompt, CONSENT_KEYBOARD, CONSENT_RENEWAL_INTRO } from './consent.js';
@@ -22,19 +23,24 @@ const FIRST_RUN_FOOTER =
       'Le poți opri oricând cu /notificari (/acum merge în continuare).',
   )}`;
 
-// Invitatii se verifica la cel putin 65 min (cadenta de dinainte), indiferent cat de des ruleaza
-// bucla din CI (10 min pentru proprietar): fiecare invitat are cota lui ASP (~181-200 cereri/zi),
-// iar cu toate cele 8 categorii active la 10 min ar fi 1152 cereri/zi si si-ar epuiza-o la
-// prinz. Toleranta de 1 min: iteratiile CI au jitter de cateva secunde, fara ea un invitat la
-// 64:58 min ar astepta inca o iteratie. Cum bucla bate din 10 in 10 min, cadenta efectiva e ~70.
-export const GUEST_MIN_INTERVAL_MS = 65 * 60 * 1000;
+// Intervalul fiecarui invitat vine din bugetul lui: fiecare are cota lui ASP (~181-200 cereri/zi,
+// BUDGET_PER_IDNP cu rezerva), iar o verificare costa cate o cerere per categorie activa in /setari.
+// 1 categorie -> cat de des permite cota, 8 -> ~72 min (vezi budgetInterval in stats.js). Toleranta
+// de 1 min: iteratiile CI au jitter de cateva secunde, fara ea un invitat la 17:58 min ar astepta
+// inca o iteratie. Limita ramane bucla din CI: un invitat nu se verifica mai des decat bate ea
+// (cadenta proprietarului).
 const GUEST_INTERVAL_TOLERANCE_MS = 60 * 1000;
 
+/** Intervalul de verificare al unui invitat (ms), dupa cate categorii urmareste. */
+export function guestIntervalMs(prefs) {
+  return budgetInterval({ budget: BUDGET_PER_IDNP, categoriesPerRun: selectCategories(prefs).length }) * 1000;
+}
+
 /** True daca invitatul n-a mai fost verificat de destul timp (sau niciodata). */
-export function guestDueForCheck(state, now) {
+export function guestDueForCheck(state, now, intervalMs) {
   const last = state?.lastRun ? Date.parse(state.lastRun) : NaN;
   if (Number.isNaN(last)) return true;
-  return now.getTime() - last >= GUEST_MIN_INTERVAL_MS - GUEST_INTERVAL_TOLERANCE_MS;
+  return now.getTime() - last >= intervalMs - GUEST_INTERVAL_TOLERANCE_MS;
 }
 
 function withFooter(message, footer) {
@@ -70,8 +76,8 @@ async function runGuest({ store, telegram, guest, now, cache }) {
   if (await store.getAspBlock(person.idnp)) return skip('asp_blocked'); // cota ASP a lui e epuizata
 
   const state = { ...EMPTY_STATE(), ...((await store.getGuestState(chatId)) ?? {}) };
-  if (!guestDueForCheck(state, now)) return skip('not_due'); // verificat acum mai putin de ~65 min
   const prefs = normalizePrefs(await store.getPrefs(chatId));
+  if (!guestDueForCheck(state, now, guestIntervalMs(prefs))) return skip('not_due'); // inca in intervalul lui
   const result = await checkPerson({ person, state, now, cache, prefs });
   console.log(
     `[guest] chat=${chatId} checked asp_429=${result.rateLimit ? `until=${new Date(result.rateLimit.until).toISOString()}` : 'no'} messages=${result.messages.length}`,

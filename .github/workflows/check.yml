@@ -3,9 +3,9 @@ name: Verifica locuri ASP
 on:
   schedule:
     # Doar plasa de siguranta. GitHub executa `schedule` de 4-6 ori pe zi, indiferent cat de des
-    # il cerem (masurat 29.09-17.10.2026), deci NU poate fi cadenta. Cadenta (10 min) o da
-    # bucla din scripts/ci-loop.sh, iar jobul isi porneste singur succesorul (vezi ultimul pas).
-    # ATENTIE: 10 min = 144 rulari/zi; cu toate cele 8 categorii active ar fi 1152 cereri ASP/zi, mult peste limita observata (~181-200/zi per IDNP). Incape doar cu putine categorii active in /setari (ex. 2 = 288/zi, cu IDNP-ul de rezerva). Cu 65 min erau 176/zi: limita zilnica per IDNP a respins de la a 182-a cerere cu
+    # il cerem (masurat 29.09-17.10.2026), deci NU poate fi cadenta. Cadenta o da
+    # bucla din scripts/ci-loop.sh (interval calculat din buget / categorii active, vezi src/stats.js), iar jobul isi porneste singur succesorul (vezi ultimul pas).
+    # Intervalul urmeaza bugetul: 160 cereri/zi per IDNP (limita observata ~181-200) impartite la categoriile active din /setari -- 1 categorie ~9 min, 2 ~18, 4 ~36, 8 ~72. Cu 65 min erau 176/zi: limita zilnica per IDNP a respins de la a 182-a cerere cu
     # verificari la 15 min (18.10.2026), deci ~15 min (768/zi) nu incape.
     # Daca lantul se rupe (job anulat de GitHub), un `schedule` il reporneste mai tarziu.
     - cron: '30 * * * *'
@@ -49,7 +49,7 @@ jobs:
 
       # Notificarile invitatilor ruleaza pe Vercel (api/notify-guests.js), nu aici: datele lor
       # sunt criptate cu USER_DATA_KEY, care ramane doar in Vercel. Vezi scripts/ci-loop.sh.
-      - name: Bucla de verificare (la 10 min)
+      - name: Bucla de verificare (cadenta dupa buget)
         env:
           ASP_IDNP: ${{ secrets.ASP_IDNP }}
           ASP_DOC_SERIES: ${{ secrets.ASP_DOC_SERIES }}

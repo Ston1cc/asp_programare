@@ -45,7 +45,7 @@ când contează: **când poți programa mai devreme decât înainte**.
 ## Cum funcționează
 
 ```
-GitHub Actions (buclă la 10 min) ──► src/index.js ──► ASP API ──► alerte Telegram (proprietar)
+GitHub Actions (buclă, cadență după buget) ──► src/index.js ──► ASP API ──► alerte Telegram (proprietar)
               │
               └─► POST /api/notify-guests (Vercel) ──► alerte Telegram (invitați)
 
@@ -65,7 +65,7 @@ calendarul altui serviciu.
 
 **Verificarea periodică** rulează pe GitHub Actions. Programarea `schedule` din GitHub e prea
 nesigură (în practică 4-6 rulări pe zi), așa că un job rulează în buclă (`scripts/ci-loop.sh`) la
-fiecare 10 minute, ~5 ore, apoi își pornește singur succesorul. Starea (cea mai devreme dată pe
+un interval calculat din bugetul de cereri și din numărul de categorii active (vezi mai jos), ~5 ore, apoi își pornește singur succesorul. Starea (cea mai devreme dată pe
 categorie) e salvată în `state/slots.json`, comis înapoi în repo.
 
 **Comenzile** ajung printr-un webhook Telegram la o funcție serverless pe Vercel, deci răspunsul e
@@ -75,8 +75,7 @@ aproape instant.
 
 ASP acceptă un număr limitat de cereri `qmatic/dates` pe zi **per IDNP** (observat: ~180-200),
 apoi răspunde cu HTTP 429 până la 00:00 UTC (03:00 la Chișinău, ora de vară). O verificare
-completă costă până la 8 cereri (câte una pe categorie activă din `/setari`: dezactivând teoreticul sau filiale, scade). Cu cadența de 10 minute (144 de rulări pe zi) înseamnă 144 × numărul de categorii active: cu toate cele 8 active ar fi 1152 de cereri pe zi, deci cota se epuizează repede; cu 2 categorii active sunt 288 pe zi, care încap doar cu IDNP-ul de rezervă. Cu cadența de 30 de minute și toate cele 8 active erau 384 pe zi (la 65 de minute erau 176 pe zi, ceea ce lăsa puțin loc
-pentru `/acum` pe același IDNP).
+completă costă până la 8 cereri (câte una pe categorie activă din `/setari`: dezactivând teoreticul sau filiale, scade). Din acest motiv intervalul se calculează din buget (160 de cereri pe zi pe IDNP): 86400 s × categorii active ÷ buget. Cu 1 categorie activă verifică la ~9 minute, cu 2 la ~18, cu 4 la ~36, cu toate cele 8 la ~72 de minute (cu IDNP-ul de rezervă, jumătate din aceste valori). Rămâne puțin loc pentru `/acum` pe același IDNP.
 
 La primul 429, botul nu mai reîncearcă: trimite un singur mesaj de pauză și nu mai face nicio
 cerere pentru acel IDNP până la resetare. Fiecare utilizator are propria cotă, pe propriul IDNP.
@@ -92,7 +91,7 @@ Botul numără când apar zilele noi (pe ora locală și pe ziua săptămânii, 
 practic) și le arată cu `/statistici`. După ~20 de deschideri observate, verificările devin **adaptive**:
 mai dese (până la 3 minute) în orele în care apar de obicei locuri, mai rare (până la 30 de minute) în
 rest, în același buget zilnic de cereri ASP (160 pe IDNP configurat, sau `ASP_DAILY_BUDGET`). Până atunci
-rămâne cadența fixă de 10 minute. O oprești cu variabila GitHub `ADAPTIVE_CADENCE=off`.
+rămâne cadența calculată doar din buget (cea de mai sus). O oprești cu variabila GitHub `ADAPTIVE_CADENCE=off` (revine la `INTERVAL_SECONDS`, 10 minute).
 
 ## Confidențialitate și securitate
 

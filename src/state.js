@@ -11,6 +11,11 @@ export const EMPTY_STATE = () => ({
   earliest: {}, // { [categoryKey]: "YYYY-MM-DD" }
   slots: {}, // { "categoryKey|YYYY-MM-DD": { date, timeSlots } }
   initialized: {}, // { [categoryKey]: true } -- odata setat, categoria a fost deja evaluata
+  // { [categoryKey]: "YYYY-MM-DD" } -- cea mai tarzie zi VAZUTA vreodata per categorie; doar creste
+  // (ramane chiar daca ziua aceea se rezerva). O zi mai tarzie decat ea inseamna ca ASP a
+  // extins calendarul (sau s-a schimbat luna in filterCurrentAndNextMonth), nu ca s-a eliberat
+  // un loc -- nu se alerteaza. Vezi computeDiff.
+  horizon: {},
   // ISO -- cat timp `now` e inainte de aceasta valoare, ASP a limitat IDNP-ul (HTTP 429,
   // cota zilnica) si NU facem nicio cerere; vezi RateLimitError in asp.js.
   rateLimitedUntil: null,
@@ -76,12 +81,14 @@ export function forgetCategories(state, categoryKeys) {
   const drop = new Set(categoryKeys);
   const earliest = { ...state.earliest };
   const initialized = { ...state.initialized };
+  const horizon = { ...state.horizon };
   for (const key of drop) {
     delete earliest[key];
     delete initialized[key];
+    delete horizon[key];
   }
   const slots = Object.fromEntries(Object.entries(state.slots).filter(([key]) => !drop.has(key.split('|')[0])));
-  return { ...state, earliest, initialized, slots };
+  return { ...state, earliest, initialized, slots, horizon };
 }
 
 export function computeDiff(state, categoryResults) {
@@ -95,17 +102,36 @@ export function computeDiff(state, categoryResults) {
   }
   const newEarliest = { ...state.earliest };
   const newInitialized = { ...state.initialized };
+  const newHorizon = { ...state.horizon };
   const earlierDays = [];
   const newLaterDays = [];
+  // Zile aparute dincolo de orizontul de pana acum (calendar extins) -- raportate doar pentru
+  // loguri, niciodata ca alerta.
+  const horizonDays = [];
 
   for (const { category, dates } of categoryResults) {
     const sortedDates = [...dates].sort((a, b) => a.date.localeCompare(b.date));
     const newMin = sortedDates.length > 0 ? sortedDates[0].date : null;
+    const newMax = sortedDates.length > 0 ? sortedDates[sortedDates.length - 1].date : null;
     const prevMin = state.earliest[category.key] ?? null;
     const wasInitialized = Boolean(state.initialized?.[category.key]);
 
-    // Un singur eveniment "record" per categorie (pe newMin), nu per zi -- vezi mai jos.
-    const recordBroken = wasInitialized && newMin !== null && (prevMin === null || newMin < prevMin);
+    // Orizontul de pana acum. Un state vechi (fara `horizon`) il deduce din slot-urile salvate,
+    // altfel prima rulare dupa update ar alerta pentru fiecare zi de la finalul calendarului.
+    // null = categoria n-a avut niciodata zile: orice zi aparuta e prima, deci se alerteaza ca pana acum.
+    let prevHorizon = state.horizon?.[category.key] ?? null;
+    if (prevHorizon === null) {
+      const prefix = `${category.key}|`;
+      for (const [k, v] of Object.entries(state.slots)) {
+        if (k.startsWith(prefix) && (prevHorizon === null || v.date > prevHorizon)) prevHorizon = v.date;
+      }
+    }
+    const beyondHorizon = (date) => prevHorizon !== null && date > prevHorizon;
+
+    // Un singur eveniment "record" per categorie (pe newMin), nu per zi -- vezi mai jos. Un
+    // newMin dincolo de orizont (tot ce era mai devreme s-a rezervat/expirat) nu e un loc eliberat.
+    const recordBroken =
+      wasInitialized && newMin !== null && (prevMin === null || newMin < prevMin) && !beyondHorizon(newMin);
 
     for (const { date, timeSlots } of sortedDates) {
       const key = slotKey(category.key, date);
@@ -116,11 +142,18 @@ export function computeDiff(state, categoryResults) {
       const isNew = !(key in state.slots);
       if (!isNew) continue;
 
+      if (beyondHorizon(date)) {
+        horizonDays.push({ category, date, timeSlots });
+        continue;
+      }
       // Ziua care a stabilit noul record e deja raportata prin earlierDays mai jos;
       // orice alta zi noua (indiferent daca e sub vechiul prevMin sau nu) e "later".
       if (recordBroken && date === newMin) continue;
       newLaterDays.push({ category, date, timeSlots });
     }
+
+    if (newMax !== null && (prevHorizon === null || newMax > prevHorizon)) newHorizon[category.key] = newMax;
+    else if (prevHorizon !== null) newHorizon[category.key] = prevHorizon;
 
     if (recordBroken) {
       earlierDays.push({
@@ -144,7 +177,8 @@ export function computeDiff(state, categoryResults) {
     earliest: newEarliest,
     slots: newSlots,
     initialized: newInitialized,
+    horizon: newHorizon,
   };
 
-  return { earlierDays, newLaterDays, nextState };
+  return { earlierDays, newLaterDays, horizonDays, nextState };
 }

@@ -8,9 +8,11 @@
 # a 182-a cerere a zilei (181 acceptate), cu verificari la 15 min (768 cereri/zi). La 65 min erau
 # 22 rulari x 8 = 176 cereri/zi.
 #
-# Cadenta adaptiva: dupa fiecare rulare, src/index.js poate scrie `nextIntervalSeconds` in
-# state/slots.json (mai des in orele in care apar de obicei locuri, vezi src/stats.js); fara el
-# (sau cu ADAPTIVE_CADENCE=off) se foloseste INTERVAL_SECONDS.
+# Cadenta: dupa fiecare rulare, src/index.js scrie `nextIntervalSeconds` in state/slots.json --
+# calculat din bugetul zilnic de cereri ASP impartit la categoriile active din /setari (1 categorie =
+# cat de des permite cota, mai multe = mai rar), iar dupa destule date mai des in orele in care apar
+# de obicei locuri (vezi src/stats.js). INTERVAL_SECONDS ramane doar pentru ADAPTIVE_CADENCE=off
+# sau cand state-ul nu are nicio valoare.
 #
 # Variabile: LOOP_MINUTES (cat tine bucla), INTERVAL_SECONDS, NOTIFY_SECRET, plus cele ale lui
 # src/index.js (ASP_*, TELEGRAM_*). Intoarce codul ultimei verificari, ca run-ul sa apara rosu
