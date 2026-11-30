@@ -144,8 +144,9 @@ because they have fundamentally different latency requirements.
   compare via `crypto.timingSafeEqual`, not `!==`) before doing anything (the endpoint is
   public by nature; this is the only thing stopping a stranger who finds the URL from
   triggering a live fetch). Deployed as a separate Vercel project
-  (`asp-programare-webhook`) with its own copy of the same env vars — **not wired to
-  auto-deploy from git**, so a code change here needs a manual redeploy.
+  (`asp-programare-webhook`) with its own copy of the same env vars — **auto-deploys from
+  git** (verified 30.11.2026: every push to `master`, including the CI state commits, builds a production deployment
+  within seconds; no manual redeploy needed).
   (An earlier version polled Telegram's `getUpdates` every 5 min via a second GitHub
   Actions workflow — replaced because polling has a hard ~5 min floor and no reasonable
   way to go lower on that platform. The webhook has none of that latency.)
