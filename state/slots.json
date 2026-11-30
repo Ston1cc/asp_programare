@@ -1,16 +1,12 @@
 {
-  "lastRun": "2026-11-30T18:22:29.427Z",
+  "lastRun": "2026-11-30T19:36:58.688Z",
   "lastHeartbeatDate": "2026-11-30",
   "consecutiveFailures": 0,
   "earliest": {
     "practic-urgent-salcamilor": "2026-12-21",
-    "practic-obisnuit-salcamilor": "2026-12-23"
+    "practic-obisnuit-salcamilor": "2026-12-30"
   },
   "slots": {
-    "practic-obisnuit-salcamilor|2026-12-23": {
-      "date": "2026-12-23",
-      "timeSlots": 1
-    },
     "practic-obisnuit-salcamilor|2026-12-30": {
       "date": "2026-12-30",
       "timeSlots": 2
@@ -21,7 +17,7 @@
     },
     "practic-urgent-salcamilor|2026-12-21": {
       "date": "2026-12-21",
-      "timeSlots": 3
+      "timeSlots": 1
     },
     "practic-urgent-salcamilor|2026-12-22": {
       "date": "2026-12-22",
@@ -56,6 +52,10 @@
     "practic-obisnuit-salcamilor": true,
     "practic-urgent-salcamilor": true
   },
+  "horizon": {
+    "practic-obisnuit-salcamilor": "2026-12-31",
+    "practic-urgent-salcamilor": "2026-12-31"
+  },
   "rateLimitedUntil": "2026-11-30T23:59:59.361Z",
   "aspDaily": {
     "date": "2026-11-30",
@@ -64,7 +64,7 @@
   "backupRateLimitedUntil": null,
   "aspDailyBackup": {
     "date": "2026-11-30",
-    "count": 72
+    "count": 94
   },
   "stats": {
     "since": "2026-11-21T18:07:04.690Z",
@@ -129,54 +129,54 @@
         2,
         1,
         4,
-        7,
+        8,
         1,
         1,
         3
       ],
       "dow": [
         3,
-        19,
+        20,
         6,
         14,
         8,
         22,
         2
       ],
-      "openings": 74,
-      "days": 101
+      "openings": 75,
+      "days": 102
     }
   },
   "schedule": {
     "active": true,
-    "samples": 74,
+    "samples": 75,
     "runsPerDay": 160,
     "intervals": [
       1613,
-      981,
-      981,
+      986,
+      986,
       1613,
       1613,
       1613,
       1613,
-      981,
-      705,
-      293,
-      382,
-      331,
-      331,
-      293,
-      451,
-      331,
-      237,
-      705,
-      981,
-      451,
-      293,
-      981,
-      981,
-      550
+      986,
+      710,
+      296,
+      386,
+      335,
+      335,
+      296,
+      455,
+      335,
+      240,
+      710,
+      986,
+      455,
+      265,
+      986,
+      986,
+      555
     ]
   },
-  "nextIntervalSeconds": 293
+  "nextIntervalSeconds": 986
 }
