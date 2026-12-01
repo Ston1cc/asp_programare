@@ -6,7 +6,14 @@
 import { CATEGORIES } from './config.js';
 import { fetchCategoryDates, RateLimitError } from './asp.js';
 import { computeDiff, forgetCategories } from './state.js';
-import { DEFAULT_PREFS, applyPrefsToEvents, filterCategoryResultsByPrefs, selectCategories } from './prefs.js';
+import {
+  DEFAULT_PREFS,
+  applyPrefsToEvents,
+  filterCategoryResultsByPrefs,
+  hasDateWindow,
+  selectCategories,
+  withinWindow,
+} from './prefs.js';
 import {
   filterCurrentAndNextMonth,
   buildAlertMessage,
@@ -75,7 +82,8 @@ export async function checkPerson({ person, state, now = new Date(), cache, cate
   // Evenimentele brute din diff (inainte de filtrarea dupa preferinte) -- pentru statistici (stats.js).
   let events = { earlierDays: [], newLaterDays: [] };
   if (categoryResults.length > 0) {
-    const { earlierDays, newLaterDays, horizonDays, nextState: computedState } = computeDiff(nextState, categoryResults);
+    const inWindow = hasDateWindow(prefs) ? (category, date) => withinWindow(category, date, prefs) : null;
+    const { earlierDays, newLaterDays, horizonDays, nextState: computedState } = computeDiff(nextState, categoryResults, { inWindow });
     nextState = computedState;
     // `horizonDays` (zile mai tarzii decat cea mai tarzie vazuta pana acum = calendar extins / luna
     // noua intrata in fereastra) NU se alerteaza si nu intra in `events`: nici in statistici, ca
@@ -86,17 +94,10 @@ export async function checkPerson({ person, state, now = new Date(), cache, cate
     // dar mai tarzii (`newLaterDays` din computeDiff) nu sunt trimise: nu ajuta pe nimeni sa se
     // programeze mai repede si erau doar zgomot. computeDiff le calculeaza oricum, ca sa isi
     // tina `slots` la zi.
-    // EXCEPTIE: cu o fereastra de date setata (/setari -> "Pana la" si/sau "Ultimul examen"),
-    // userul vrea ORICE loc nou eliberat in fereastra, nu doar recorduri -- un loc aparut pe
-    // 24.11 cand minimul e deja 20.11 nu e "mai devreme", dar e exact ce a cerut. Si invers:
-    // un "record" de pe 21.11 ar fi inutil daca prima data rezervabila e 24.11, iar zilele
-    // rezervabile de dupa el n-ar mai alerta niciodata. applyPrefsToEvents taie tot ce iese din
-    // fereastra (inainte de data minima sau dupa tinta).
-    // Actualizat 30.11.2026: DOAR "Ultimul examen" activeaza alertele pentru zile mai tarzii (si doar
-    // de la prima data rezervabila incolo, taiat de applyPrefsToEvents); "Pana la" singur doar
-    // limiteaza intervalul recordurilor.
-    const laterForAlert = prefs.lastExam ? newLaterDays : [];
-    const alertMsg = buildAlertMessage(applyPrefsToEvents(prefs, { earlierDays, newLaterDays: laterForAlert }));
+    // Actualizat 01.12.2026: NICIUN caz nu mai alerteaza zile noi mai tarzii, nici cu fereastra
+    // ("Pana la" / "Ultimul examen"). Cu fereastra, recordul se masoara in interiorul ei (computeDiff
+    // primeste `inWindow`): alerta = o zi mai devreme decat cea mai apropiata zi rezervabila stiuta.
+    const alertMsg = buildAlertMessage(applyPrefsToEvents(prefs, { earlierDays, newLaterDays: [] }));
     if (alertMsg) messages.push(alertMsg);
   }
 

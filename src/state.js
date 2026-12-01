@@ -91,7 +91,7 @@ export function forgetCategories(state, categoryKeys) {
   return { ...state, earliest, initialized, slots, horizon };
 }
 
-export function computeDiff(state, categoryResults) {
+export function computeDiff(state, categoryResults, { inWindow = null } = {}) {
   // Categoriile care NU au fost citite in aceasta rulare (esec izolat, sau oprite de un 429
   // la mijloc) isi pastreaza slot-urile -- altfel la urmatoarea citire reusita fiecare zi ar
   // aparea ca "noua" si ar declansa o alerta falsa pentru toate.
@@ -128,10 +128,29 @@ export function computeDiff(state, categoryResults) {
     }
     const beyondHorizon = (date) => prevHorizon !== null && date > prevHorizon;
 
-    // Un singur eveniment "record" per categorie (pe newMin), nu per zi -- vezi mai jos. Un
-    // newMin dincolo de orizont (tot ce era mai devreme s-a rezervat/expirat) nu e un loc eliberat.
+    // Recordul se masoara in fereastra userului (`inWindow(category, date)`, vezi prefs.js) cand
+    // exista una: cu "Ultimul examen" setat, zilele dinainte de prima data rezervabila sunt ascunse,
+    // deci "mai devreme" inseamna mai devreme decat cea mai apropiata zi REZERVABILA stiuta, nu decat
+    // un minim ascuns. Fara fereastra, recordMin/prevRecordMin sunt exact newMin/prevMin.
+    const inWin = inWindow ? (date) => inWindow(category, date) : () => true;
+    let recordMin = newMin;
+    let prevRecordMin = prevMin;
+    if (inWindow) {
+      recordMin = sortedDates.find((d) => inWin(d.date))?.date ?? null;
+      prevRecordMin = null;
+      const prefix = `${category.key}|`;
+      for (const [k, v] of Object.entries(state.slots)) {
+        if (k.startsWith(prefix) && inWin(v.date) && (prevRecordMin === null || v.date < prevRecordMin)) prevRecordMin = v.date;
+      }
+    }
+
+    // Un singur eveniment "record" per categorie (pe recordMin), nu per zi -- vezi mai jos. Un
+    // recordMin dincolo de orizont (tot ce era mai devreme s-a rezervat/expirat) nu e un loc eliberat.
     const recordBroken =
-      wasInitialized && newMin !== null && (prevMin === null || newMin < prevMin) && !beyondHorizon(newMin);
+      wasInitialized &&
+      recordMin !== null &&
+      (prevRecordMin === null || recordMin < prevRecordMin) &&
+      !beyondHorizon(recordMin);
 
     for (const { date, timeSlots } of sortedDates) {
       const key = slotKey(category.key, date);
@@ -148,7 +167,7 @@ export function computeDiff(state, categoryResults) {
       }
       // Ziua care a stabilit noul record e deja raportata prin earlierDays mai jos;
       // orice alta zi noua (indiferent daca e sub vechiul prevMin sau nu) e "later".
-      if (recordBroken && date === newMin) continue;
+      if (recordBroken && date === recordMin) continue;
       newLaterDays.push({ category, date, timeSlots });
     }
 
@@ -158,9 +177,9 @@ export function computeDiff(state, categoryResults) {
     if (recordBroken) {
       earlierDays.push({
         category,
-        newDate: newMin,
-        newTimeSlots: sortedDates[0].timeSlots,
-        prevDate: prevMin,
+        newDate: recordMin,
+        newTimeSlots: sortedDates.find((d) => d.date === recordMin).timeSlots,
+        prevDate: prevRecordMin,
       });
     }
 

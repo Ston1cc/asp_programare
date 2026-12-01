@@ -367,12 +367,12 @@ A new date is one of three things, each handled differently:
 2. It's new but later than the current earliest → **no alert any more** (changed
    17.10.2026: only "earlier than before" matters, and at a 15-min cadence the extra
    messages were noise). `computeDiff` still returns `newLaterDays` and still tracks them
-   in `slots`; `checkPerson` passes `newLaterDays: []` to `buildAlertMessage` **unless the
-   chat set "Ultimul examen"** (`/setari` → `prefs.lastExam`; changed 30.11.2026: "Până la" `prefs.before` alone no
-   longer enables it, it only caps the range): then every newly-freed day from the earliest bookable date on (≤ `before`
-   if set, and not beyond the horizon, point 4) is alerted,
-   even if not a new record (`applyPrefsToEvents` cuts anything outside it). A slot that
-   disappears and reappears counts as new again. `lastExam` + `MIN_GAP_DAYS` (`prefs.js`:
+   in `slots`; `checkPerson` always passes `newLaterDays: []` to `buildAlertMessage`
+   (changed 01.12.2026: the old "Ultimul examen ⇒ alert every new day" exception is gone, it spammed
+   days weeks ahead). With a date window (`prefs.lastExam` / `prefs.before`), `computeDiff` gets an `inWindow`
+   predicate and measures the record *inside the window*: alert = a day earlier than the earliest known
+   in-window day (from the previous `slots`), not earlier than a hidden out-of-window minimum.
+   A slot that disappears and reappears counts as new again. `lastExam` + `MIN_GAP_DAYS` (`prefs.js`:
    teoretic 5 days, practic 10 — retake gap after an exam) gives a per-type earliest bookable date
    (`minDateFor`); anything earlier is hidden from alerts, `/acum` and the summary. Both are
    display-only like all prefs. The date prompts share `pending:<chatId>` steps `prefBefore` /

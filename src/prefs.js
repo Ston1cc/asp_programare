@@ -93,7 +93,7 @@ export function selectCategories(prefs) {
 }
 
 /** Data cade in fereastra userului: >= prima data rezervabila (dupa ultimul examen) si <= tinta. */
-function withinWindow(category, dateStr, prefs) {
+export function withinWindow(category, dateStr, prefs) {
   const min = minDateFor(category, prefs);
   if (min && dateStr < min) return false;
   return !prefs.before || dateStr <= prefs.before;
@@ -199,7 +199,7 @@ export function buildSettingsSummary() {
   return [
     `⚙️ *${escapeMarkdownV2('Setările tale')}*`,
     '',
-    escapeMarkdownV2('Apasă un buton ca să pornești/oprești. Doar ce e ✅ apare la /acum și în alertele automate. Filialele se aplică doar la practic. „Până la" limitează alertele la date până în ziua aleasă. Cu „Ultimul examen" setat, primești alertă pentru orice loc nou eliberat de la prima dată rezervabilă încolo (teoretic: 5 zile, practic: 10 zile după examen), nu doar pentru cele mai devreme; datele dinainte sunt ascunse. Fără „Ultimul examen" primești doar alertele pentru date mai devreme decât cele știute.'),
+    escapeMarkdownV2('Apasă un buton ca să pornești/oprești. Doar ce e ✅ apare la /acum și în alertele automate. Filialele se aplică doar la practic. „Până la" limitează alertele la date până în ziua aleasă. Cu „Ultimul examen" setat, datele dinainte de prima dată rezervabilă (teoretic: 5 zile, practic: 10 zile după examen) sunt ascunse. Primești alertă doar când se deschide o zi mai devreme decât cea mai apropiată zi rezervabilă știută, niciodată pentru zile noi mai târzii.'),
   ].join('\n');
 }
 
