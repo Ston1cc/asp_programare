@@ -1,16 +1,12 @@
 {
-  "lastRun": "2026-12-01T12:08:55.445Z",
+  "lastRun": "2026-12-01T13:14:27.930Z",
   "lastHeartbeatDate": "2026-12-01",
   "consecutiveFailures": 0,
   "earliest": {
     "practic-urgent-salcamilor": "2026-12-22",
-    "practic-obisnuit-salcamilor": "2026-12-30"
+    "practic-obisnuit-salcamilor": "2026-12-31"
   },
   "slots": {
-    "practic-obisnuit-salcamilor|2026-12-30": {
-      "date": "2026-12-30",
-      "timeSlots": 1
-    },
     "practic-obisnuit-salcamilor|2026-12-31": {
       "date": "2026-12-31",
       "timeSlots": 11
@@ -37,7 +33,7 @@
     },
     "practic-obisnuit-salcamilor|2027-01-13": {
       "date": "2027-01-13",
-      "timeSlots": null
+      "timeSlots": 13
     },
     "practic-obisnuit-salcamilor|2027-01-14": {
       "date": "2027-01-14",
@@ -89,11 +85,11 @@
     },
     "practic-urgent-salcamilor|2026-12-22": {
       "date": "2026-12-22",
-      "timeSlots": 4
+      "timeSlots": 1
     },
     "practic-urgent-salcamilor|2026-12-23": {
       "date": "2026-12-23",
-      "timeSlots": 12
+      "timeSlots": 9
     },
     "practic-urgent-salcamilor|2026-12-24": {
       "date": "2026-12-24",
@@ -127,7 +123,7 @@
   "rateLimitedUntil": null,
   "aspDaily": {
     "date": "2026-12-01",
-    "count": 154
+    "count": 172
   },
   "backupRateLimitedUntil": null,
   "aspDailyBackup": {
@@ -246,5 +242,5 @@
       464
     ]
   },
-  "nextIntervalSeconds": 464
+  "nextIntervalSeconds": 342
 }
