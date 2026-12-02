@@ -1,12 +1,16 @@
 {
-  "lastRun": "2026-12-02T19:36:17.948Z",
+  "lastRun": "2026-12-02T20:46:01.540Z",
   "lastHeartbeatDate": "2026-12-02",
   "consecutiveFailures": 0,
   "earliest": {
     "practic-urgent-salcamilor": "2026-12-24",
-    "practic-obisnuit-salcamilor": "2027-01-04"
+    "practic-obisnuit-salcamilor": "2026-12-21"
   },
   "slots": {
+    "practic-obisnuit-salcamilor|2026-12-21": {
+      "date": "2026-12-21",
+      "timeSlots": 1
+    },
     "practic-obisnuit-salcamilor|2027-01-04": {
       "date": "2027-01-04",
       "timeSlots": 12
@@ -33,7 +37,7 @@
     },
     "practic-obisnuit-salcamilor|2027-01-14": {
       "date": "2027-01-14",
-      "timeSlots": 12
+      "timeSlots": null
     },
     "practic-obisnuit-salcamilor|2027-01-15": {
       "date": "2027-01-15",
@@ -116,7 +120,7 @@
   "backupRateLimitedUntil": null,
   "aspDailyBackup": {
     "date": "2026-12-02",
-    "count": 96
+    "count": 104
   },
   "stats": {
     "since": "2026-11-21T18:07:04.690Z",
@@ -183,52 +187,52 @@
         6,
         8,
         1,
-        1,
+        2,
         4
       ],
       "dow": [
         3,
         21,
         14,
-        18,
+        19,
         8,
         22,
         2
       ],
-      "openings": 88,
-      "days": 116
+      "openings": 89,
+      "days": 117
     }
   },
   "schedule": {
     "active": true,
-    "samples": 88,
+    "samples": 89,
     "runsPerDay": 160,
     "intervals": [
       1614,
-      1046,
-      1046,
+      1051,
+      1051,
       1614,
       1614,
       1614,
       1614,
-      1046,
-      774,
-      336,
-      435,
-      379,
-      336,
-      302,
-      509,
-      336,
-      200,
-      509,
-      774,
-      379,
-      302,
-      1046,
-      1046,
-      509
+      1051,
+      779,
+      339,
+      438,
+      383,
+      339,
+      305,
+      513,
+      339,
+      202,
+      513,
+      779,
+      383,
+      305,
+      1051,
+      779,
+      513
     ]
   },
-  "nextIntervalSeconds": 1046
+  "nextIntervalSeconds": 779
 }
