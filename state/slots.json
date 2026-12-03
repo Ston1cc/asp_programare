@@ -1,15 +1,19 @@
 {
-  "lastRun": "2026-12-03T03:50:30.630Z",
+  "lastRun": "2026-12-03T05:11:13.908Z",
   "lastHeartbeatDate": "2026-12-02",
   "consecutiveFailures": 0,
   "earliest": {
     "practic-urgent-salcamilor": "2026-12-24",
-    "practic-obisnuit-salcamilor": "2027-01-04"
+    "practic-obisnuit-salcamilor": "2026-12-07"
   },
   "slots": {
+    "practic-obisnuit-salcamilor|2026-12-07": {
+      "date": "2026-12-07",
+      "timeSlots": 1
+    },
     "practic-obisnuit-salcamilor|2027-01-04": {
       "date": "2027-01-04",
-      "timeSlots": 12
+      "timeSlots": 11
     },
     "practic-obisnuit-salcamilor|2027-01-05": {
       "date": "2027-01-05",
@@ -33,7 +37,7 @@
     },
     "practic-obisnuit-salcamilor|2027-01-14": {
       "date": "2027-01-14",
-      "timeSlots": 12
+      "timeSlots": null
     },
     "practic-obisnuit-salcamilor|2027-01-15": {
       "date": "2027-01-15",
@@ -111,7 +115,7 @@
   "rateLimitedUntil": null,
   "aspDaily": {
     "date": "2026-12-03",
-    "count": 20
+    "count": 26
   },
   "backupRateLimitedUntil": null,
   "aspDailyBackup": {
@@ -168,7 +172,7 @@
         0,
         0,
         0,
-        1,
+        2,
         2,
         7,
         5,
@@ -191,44 +195,44 @@
         21,
         14,
         19,
-        8,
+        9,
         22,
         2
       ],
-      "openings": 89,
-      "days": 117
+      "openings": 90,
+      "days": 118
     }
   },
   "schedule": {
     "active": true,
-    "samples": 89,
+    "samples": 90,
     "runsPerDay": 160,
     "intervals": [
       1614,
-      1051,
-      1051,
+      1055,
+      1055,
       1614,
       1614,
       1614,
       1614,
-      1051,
-      779,
-      339,
-      438,
-      383,
-      339,
-      305,
-      513,
-      339,
-      202,
-      513,
-      779,
-      383,
-      305,
-      1051,
-      779,
-      513
+      783,
+      783,
+      342,
+      442,
+      386,
+      342,
+      308,
+      517,
+      342,
+      204,
+      517,
+      783,
+      386,
+      308,
+      1055,
+      783,
+      517
     ]
   },
-  "nextIntervalSeconds": 1614
+  "nextIntervalSeconds": 783
 }
