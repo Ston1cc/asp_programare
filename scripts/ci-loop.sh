@@ -32,15 +32,41 @@ LAST_RC=0
 git config user.name "asp-programare-bot"
 git config user.email "actions@users.noreply.github.com"
 
-commit_state() {
-  git add state/slots.json
-  git diff --staged --quiet && return 0
-  git commit -q -m "state: update [skip ci]"
-  # --autostash: codul se reia din git la fiecare iteratie (vezi mai jos), nu vrem sa blocheze un pull.
-  if git pull --rebase --autostash -q origin master && git push -q origin master; then
-    return 0
+# State-ul traieste pe branch-ul orfan `state` (fisierul `slots.json` la radacina), NU pe master:
+# altfel ~24 commit-uri/zi umplu istoria lui master si declanseaza build-uri Vercel inutile.
+# `state/slots.json` din working tree e ignorat de git pe master; aici il citim de pe `state` la
+# start si il trimitem inapoi pe `state` printr-un worktree separat. Un singur scriitor ruleaza
+# odata (grupul de concurenta `asp-check`), deci push-ul nu intra in conflict.
+STATE_BRANCH=state
+STATE_FILE=state/slots.json
+
+# La start: ultima versiune comisa pe `state` (daca branch-ul nu exista inca, ramane ce e pe disc).
+pull_state() {
+  mkdir -p "$(dirname "$STATE_FILE")"
+  if git fetch -q origin "$STATE_BRANCH" 2>/dev/null; then
+    git show "origin/$STATE_BRANCH:slots.json" > "$STATE_FILE.tmp" 2>/dev/null       && mv "$STATE_FILE.tmp" "$STATE_FILE"       || { rm -f "$STATE_FILE.tmp"; echo "WARN: branch-ul $STATE_BRANCH nu are slots.json; continui cu state-ul local."; }
   fi
-  echo "WARN: nu am putut trimite commit-ul de state; se reincearca la urmatoarea salvare."
+}
+
+commit_state() {
+  [ -f "$STATE_FILE" ] || return 0
+  local wt="${RUNNER_TEMP:-/tmp}/state-wt"
+  rm -rf "$wt"; git worktree prune
+
+  if git fetch -q origin "$STATE_BRANCH" 2>/dev/null; then
+    git worktree add -q --detach "$wt" "origin/$STATE_BRANCH" || { echo "WARN: worktree esuat; se reincearca la urmatoarea salvare."; return 0; }
+  else
+    # Prima salvare: creeaza branch-ul orfan.
+    git worktree add -q --detach "$wt" || { echo "WARN: worktree esuat; se reincearca la urmatoarea salvare."; return 0; }
+    git -C "$wt" checkout -q --orphan "$STATE_BRANCH" && git -C "$wt" rm -rfq . 2>/dev/null
+  fi
+
+  cp "$STATE_FILE" "$wt/slots.json"
+  git -C "$wt" add slots.json
+  if ! git -C "$wt" diff --staged --quiet; then
+    git -C "$wt" commit -q -m "state: update"       && git -C "$wt" push -q origin "HEAD:refs/heads/$STATE_BRANCH"       || echo "WARN: nu am putut trimite commit-ul de state; se reincearca la urmatoarea salvare."
+  fi
+  git worktree remove --force "$wt" 2>/dev/null || true
 }
 
 notify_guests() {
@@ -86,6 +112,8 @@ initial_wait() {
     } catch { process.exit(0); }
   "
 }
+
+pull_state
 
 WAIT0=$(initial_wait)
 if [ -n "${WAIT0:-}" ] && [ "$WAIT0" -gt 0 ]; then

@@ -37,7 +37,7 @@ because they have fundamentally different latency requirements.
   `asp-check` concurrency group queues the successor behind the running job (GitHub keeps one
   pending run, so a stray `schedule` run never makes a second parallel loop); the "next job" step
   uses `(success() || failure())`, not `always()`, so a manual cancel really stops the chain. A new
-  job reads `lastRun` from `state/slots.json` (committed by the previous job at its end) and waits
+  job reads `lastRun` from `state/slots.json` (committed by the previous job to the `state` branch) and waits
   out the rest of the interval before its first iteration — without this, every handoff (~4×/day)
   did a duplicate check, ~36 wasted ASP requests/day. Each iteration `git pull`s first, so a push
   takes effect on the next check; state is committed at most hourly (not per iteration) and at
@@ -45,7 +45,7 @@ because they have fundamentally different latency requirements.
   rejecting at the 182nd request (181 accepted) with checks every 15 min (768/day); at 65 min that
   is 22 runs × 8 = 176/day, leaving a small margin for the owner's `/acum` (8 requests each, same
   IDNP, *not* counted in `aspDaily`). Real quota is therefore somewhere ≥181, likely ~200. Fetches all monitored targets, diffs against `state/slots.json`
-  (committed back to the repo each run, since the runner is ephemeral), and sends a
+  (committed back to the `state` branch, since the runner is ephemeral), and sends a
   Telegram alert only when something notification-worthy changed, plus one full summary
   per day (heartbeat, gated on local time ≥ 7:30 in Europe/Chisinau). The workflow's
   "Commit state" step runs with `if: always()` — the check step exits 1 when every
@@ -145,7 +145,7 @@ because they have fundamentally different latency requirements.
   public by nature; this is the only thing stopping a stranger who finds the URL from
   triggering a live fetch). Deployed as a separate Vercel project
   (`asp-programare-webhook`) with its own copy of the same env vars — **auto-deploys from
-  git** (verified 30.11.2026: every push to `master`, including the CI state commits, builds a production deployment
+  git** (verified 30.11.2026: every push to `master` builds a production deployment
   within seconds; no manual redeploy needed).
   (An earlier version polled Telegram's `getUpdates` every 5 min via a second GitHub
   Actions workflow — replaced because polling has a hard ~5 min floor and no reasonable
@@ -183,6 +183,12 @@ because they have fundamentally different latency requirements.
   once per 3 days (`markConsentPrompted`). The notice text is not legally reviewed. Photos/documents are only
   routed to `handleGuestMessage` under the paywall and are ignored for approved chats (otherwise a photo during
   registration would be validated as a wrong IDNP).
+- **Watchdog (`api/watchdog.js`, `src/watchdog.js`, added 05.12.2026):** dead-man's switch for the CI chain. Every loop
+  iteration already POSTs the state to `api/notify-guests.js`, which stores it as Redis `status:owner`; the watchdog compares
+  `lastRun` with `max(2 × nextIntervalSeconds, 30 min) + 10 min` and sends one Telegram alert per outage (reminder every 6 h,
+  a ✅ message on recovery; dedupe in Redis `watchdog:alerted`). Vercel Hobby has no sub-daily cron, so a free external pinger
+  (cron-job.org / UptimeRobot, every 5 min) must call `GET /api/watchdog`; optional `WATCHDOG_SECRET` (Bearer or `?key=`).
+  It only alerts: restarting the chain would need a GitHub PAT in Vercel. Pure logic is covered by `npm test`.
 - **`src/live.js`** — the actual "fetch everything live + build the reply" logic, shared
   between the webhook and (if ever needed) a local script. Deliberately has no dependency
   on `state.js` — a live check bypasses the diff/history entirely by design. Unlike

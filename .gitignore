@@ -3,3 +3,6 @@ node_modules/
 *.log
 
 .vercel
+
+# State-ul traieste pe branch-ul `state` (vezi scripts/ci-loop.sh), nu pe master
+state/slots.json

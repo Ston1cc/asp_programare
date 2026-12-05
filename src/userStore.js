@@ -379,6 +379,30 @@ export async function setStatus(name, value) {
   await client.set(`status:${name}`, JSON.stringify(value));
 }
 
+// Ultima alerta a watchdog-ului (api/watchdog.js): `{ lastRun, at }`. Deduplica alertele --
+// o singura alerta per oprire, o reamintire la 6 ore, un mesaj de recuperare. Fara date personale.
+export async function getWatchdogAlert() {
+  const client = await getClient();
+  const raw = await client.get('watchdog:alerted');
+  if (!raw) return null;
+  try {
+    const v = JSON.parse(raw);
+    return v && Number.isFinite(v.at) ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function setWatchdogAlert(value) {
+  const client = await getClient();
+  await client.set('watchdog:alerted', JSON.stringify(value), { EX: 60 * 60 * 24 * 14 });
+}
+
+export async function clearWatchdogAlert() {
+  const client = await getClient();
+  await client.del('watchdog:alerted');
+}
+
 /**
  * Lock cu TTL impotriva a doua rulari simultane ale buclei de invitati (ex. CI + un apel
  * manual) -- altfel ar trimite fiecare alerta de doua ori. Expira singur daca o invocare

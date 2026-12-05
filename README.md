@@ -66,7 +66,7 @@ calendarul altui serviciu.
 **Verificarea periodică** rulează pe GitHub Actions. Programarea `schedule` din GitHub e prea
 nesigură (în practică 4-6 rulări pe zi), așa că un job rulează în buclă (`scripts/ci-loop.sh`) la
 un interval calculat din bugetul de cereri și din numărul de categorii active (vezi mai jos), ~5 ore, apoi își pornește singur succesorul. Starea (cea mai devreme dată pe
-categorie) e salvată în `state/slots.json`, comis înapoi în repo.
+categorie) e salvată în `state/slots.json`, comis înapoi pe branch-ul `state` (nu pe `master`).
 
 **Comenzile** ajung printr-un webhook Telegram la o funcție serverless pe Vercel, deci răspunsul e
 aproape instant.
@@ -195,7 +195,7 @@ api/
 scripts/
 ├─ ci-loop.sh            bucla de verificare din GitHub Actions
 └─ set-commands.mjs      meniul de comenzi Telegram
-state/slots.json         starea checker-ului, actualizată de CI
+state/slots.json         starea checker-ului (ignorat pe master; trăiește pe branch-ul `state`)
 ```
 
 ## Limitări
@@ -207,6 +207,14 @@ state/slots.json         starea checker-ului, actualizată de CI
   (după 3 rulări eșuate la rând) în loc să spună „nu sunt locuri”.
 - GitHub poate anula joburile; lanțul se reia din cron-ul de siguranță, cu o pauză de cel mult
   câteva ore.
+
+## Watchdog (alertă când lanțul se oprește)
+
+Dacă jobul din GitHub Actions se rupe, nu primești verificări și nici nu știi. `/api/watchdog` (Vercel) 
+compară ultima verificare din Redis cu intervalul așteptat și îți scrie pe Telegram o singură dată la 
+oprire (reamintire la 6 ore, mesaj la revenire). Vercel Hobby n-are cron la minute, așa că adaugă un 
+pinger gratuit (cron-job.org sau UptimeRobot) care apelează `https://<proiect>.vercel.app/api/watchdog` 
+la 5 minute. Opțional setează `WATCHDOG_SECRET` în Vercel și folosește `?key=<secret>` în URL.
 
 ## Depanare
 
