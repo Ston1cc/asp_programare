@@ -1,5 +1,5 @@
 {
-  "lastRun": "2026-12-06T22:15:18.086Z",
+  "lastRun": "2026-12-06T23:20:28.098Z",
   "lastHeartbeatDate": "2026-12-06",
   "consecutiveFailures": 0,
   "earliest": {
@@ -24,7 +24,7 @@
     },
     "practic-urgent-salcamilor|2027-01-06": {
       "date": "2027-01-06",
-      "timeSlots": 9
+      "timeSlots": 12
     }
   },
   "initialized": {
@@ -41,7 +41,7 @@
   "backupRateLimitedUntil": null,
   "aspDailyBackup": {
     "date": "2026-12-06",
-    "count": 114
+    "count": 120
   },
   "stats": {
     "since": "2026-11-21T18:07:04.690Z",
@@ -155,5 +155,5 @@
       203
     ]
   },
-  "nextIntervalSeconds": 724
+  "nextIntervalSeconds": 507
 }
