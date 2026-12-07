@@ -1,5 +1,5 @@
 {
-  "lastRun": "2026-12-07T21:11:07.419Z",
+  "lastRun": "2026-12-07T22:15:02.441Z",
   "lastHeartbeatDate": "2026-12-07",
   "consecutiveFailures": 0,
   "earliest": {
@@ -37,7 +37,7 @@
   "backupRateLimitedUntil": null,
   "aspDailyBackup": {
     "date": "2026-12-07",
-    "count": 112
+    "count": 128
   },
   "stats": {
     "since": "2026-11-21T18:07:04.690Z",
@@ -82,7 +82,7 @@
     },
     "practic": {
       "hour": [
-        0,
+        1,
         1,
         1,
         0,
@@ -110,46 +110,46 @@
       "dow": [
         3,
         23,
-        14,
+        15,
         19,
         12,
         39,
         4
       ],
-      "openings": 114,
-      "days": 147
+      "openings": 115,
+      "days": 151
     }
   },
   "schedule": {
     "active": true,
-    "samples": 114,
+    "samples": 115,
     "runsPerDay": 320,
     "intervals": [
-      728,
-      513,
-      513,
-      728,
-      728,
-      728,
-      728,
-      396,
-      396,
+      519,
+      519,
+      519,
+      734,
+      734,
+      734,
+      734,
+      401,
+      401,
       180,
-      235,
-      185,
-      180,
-      180,
+      238,
+      188,
       180,
       180,
       180,
       180,
-      322,
-      207,
       180,
-      272,
-      396,
-      207
+      180,
+      327,
+      210,
+      180,
+      276,
+      401,
+      210
     ]
   },
-  "nextIntervalSeconds": 207
+  "nextIntervalSeconds": 519
 }
