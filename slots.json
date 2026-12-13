@@ -1,18 +1,179 @@
 {
-  "lastRun": "2026-12-13T07:56:42.034Z",
+  "lastRun": "2026-12-13T08:46:01.296Z",
   "lastHeartbeatDate": "2026-12-13",
   "consecutiveFailures": 0,
   "earliest": {
-    "practic-urgent-salcamilor": "2027-01-05"
+    "practic-urgent-salcamilor": "2027-01-05",
+    "teoretic-obisnuit": "2027-01-13",
+    "teoretic-urgent": "2026-12-31",
+    "practic-obisnuit-radautanu": "2027-01-25",
+    "practic-obisnuit-salcamilor": "2027-01-13",
+    "practic-urgent-radautanu": "2027-01-11"
   },
   "slots": {
+    "teoretic-obisnuit|2027-01-13": {
+      "date": "2027-01-13",
+      "timeSlots": 7
+    },
+    "teoretic-obisnuit|2027-01-14": {
+      "date": "2027-01-14",
+      "timeSlots": 7
+    },
+    "teoretic-obisnuit|2027-01-15": {
+      "date": "2027-01-15",
+      "timeSlots": 7
+    },
+    "teoretic-obisnuit|2027-01-18": {
+      "date": "2027-01-18",
+      "timeSlots": 7
+    },
+    "teoretic-obisnuit|2027-01-19": {
+      "date": "2027-01-19",
+      "timeSlots": 7
+    },
+    "teoretic-obisnuit|2027-01-20": {
+      "date": "2027-01-20",
+      "timeSlots": 7
+    },
+    "teoretic-obisnuit|2027-01-21": {
+      "date": "2027-01-21",
+      "timeSlots": 7
+    },
+    "teoretic-obisnuit|2027-01-22": {
+      "date": "2027-01-22",
+      "timeSlots": null
+    },
+    "teoretic-obisnuit|2027-01-25": {
+      "date": "2027-01-25",
+      "timeSlots": null
+    },
+    "teoretic-obisnuit|2027-01-26": {
+      "date": "2027-01-26",
+      "timeSlots": null
+    },
+    "teoretic-obisnuit|2027-01-27": {
+      "date": "2027-01-27",
+      "timeSlots": null
+    },
+    "teoretic-obisnuit|2027-01-28": {
+      "date": "2027-01-28",
+      "timeSlots": null
+    },
+    "teoretic-obisnuit|2027-01-29": {
+      "date": "2027-01-29",
+      "timeSlots": null
+    },
+    "teoretic-urgent|2026-12-31": {
+      "date": "2026-12-31",
+      "timeSlots": 5
+    },
+    "teoretic-urgent|2027-01-04": {
+      "date": "2027-01-04",
+      "timeSlots": 7
+    },
+    "teoretic-urgent|2027-01-05": {
+      "date": "2027-01-05",
+      "timeSlots": 7
+    },
+    "teoretic-urgent|2027-01-06": {
+      "date": "2027-01-06",
+      "timeSlots": 7
+    },
+    "teoretic-urgent|2027-01-11": {
+      "date": "2027-01-11",
+      "timeSlots": 7
+    },
+    "teoretic-urgent|2027-01-12": {
+      "date": "2027-01-12",
+      "timeSlots": 7
+    },
+    "practic-obisnuit-radautanu|2027-01-25": {
+      "date": "2027-01-25",
+      "timeSlots": 7
+    },
+    "practic-obisnuit-radautanu|2027-01-26": {
+      "date": "2027-01-26",
+      "timeSlots": 7
+    },
+    "practic-obisnuit-radautanu|2027-01-27": {
+      "date": "2027-01-27",
+      "timeSlots": 7
+    },
+    "practic-obisnuit-radautanu|2027-01-28": {
+      "date": "2027-01-28",
+      "timeSlots": 7
+    },
+    "practic-obisnuit-radautanu|2027-01-29": {
+      "date": "2027-01-29",
+      "timeSlots": 7
+    },
+    "practic-obisnuit-salcamilor|2027-01-13": {
+      "date": "2027-01-13",
+      "timeSlots": 2
+    },
+    "practic-obisnuit-salcamilor|2027-01-14": {
+      "date": "2027-01-14",
+      "timeSlots": 7
+    },
+    "practic-obisnuit-salcamilor|2027-01-15": {
+      "date": "2027-01-15",
+      "timeSlots": 6
+    },
+    "practic-obisnuit-salcamilor|2027-01-18": {
+      "date": "2027-01-18",
+      "timeSlots": 12
+    },
+    "practic-obisnuit-salcamilor|2027-01-19": {
+      "date": "2027-01-19",
+      "timeSlots": 13
+    },
+    "practic-obisnuit-salcamilor|2027-01-20": {
+      "date": "2027-01-20",
+      "timeSlots": 13
+    },
+    "practic-obisnuit-salcamilor|2027-01-21": {
+      "date": "2027-01-21",
+      "timeSlots": 12
+    },
+    "practic-obisnuit-salcamilor|2027-01-22": {
+      "date": "2027-01-22",
+      "timeSlots": null
+    },
+    "practic-obisnuit-salcamilor|2027-01-25": {
+      "date": "2027-01-25",
+      "timeSlots": null
+    },
+    "practic-obisnuit-salcamilor|2027-01-26": {
+      "date": "2027-01-26",
+      "timeSlots": null
+    },
+    "practic-obisnuit-salcamilor|2027-01-27": {
+      "date": "2027-01-27",
+      "timeSlots": null
+    },
+    "practic-obisnuit-salcamilor|2027-01-28": {
+      "date": "2027-01-28",
+      "timeSlots": null
+    },
+    "practic-obisnuit-salcamilor|2027-01-29": {
+      "date": "2027-01-29",
+      "timeSlots": null
+    },
+    "practic-urgent-radautanu|2027-01-11": {
+      "date": "2027-01-11",
+      "timeSlots": 6
+    },
+    "practic-urgent-radautanu|2027-01-12": {
+      "date": "2027-01-12",
+      "timeSlots": 7
+    },
     "practic-urgent-salcamilor|2027-01-05": {
       "date": "2027-01-05",
       "timeSlots": 3
     },
     "practic-urgent-salcamilor|2027-01-06": {
       "date": "2027-01-06",
-      "timeSlots": 10
+      "timeSlots": 9
     },
     "practic-urgent-salcamilor|2027-01-11": {
       "date": "2027-01-11",
@@ -24,15 +185,27 @@
     }
   },
   "initialized": {
-    "practic-urgent-salcamilor": true
+    "practic-urgent-salcamilor": true,
+    "teoretic-obisnuit": true,
+    "teoretic-urgent": true,
+    "practic-obisnuit-radautanu": true,
+    "practic-obisnuit-ieasilor": true,
+    "practic-obisnuit-salcamilor": true,
+    "practic-urgent-radautanu": true,
+    "practic-urgent-ieasilor": true
   },
   "horizon": {
-    "practic-urgent-salcamilor": "2027-01-12"
+    "practic-urgent-salcamilor": "2027-01-12",
+    "teoretic-obisnuit": "2027-01-29",
+    "teoretic-urgent": "2027-01-12",
+    "practic-obisnuit-radautanu": "2027-01-29",
+    "practic-obisnuit-salcamilor": "2027-01-29",
+    "practic-urgent-radautanu": "2027-01-12"
   },
   "rateLimitedUntil": null,
   "aspDaily": {
     "date": "2026-12-13",
-    "count": 63
+    "count": 82
   },
   "backupRateLimitedUntil": null,
   "aspDailyBackup": {
@@ -123,33 +296,33 @@
   "schedule": {
     "active": true,
     "samples": 139,
-    "runsPerDay": 320,
+    "runsPerDay": 40,
     "intervals": [
-      527,
-      527,
-      527,
-      708,
-      708,
-      708,
-      708,
-      420,
-      420,
-      180,
-      260,
-      180,
-      180,
-      180,
-      180,
-      180,
-      180,
-      180,
-      349,
-      208,
-      189,
-      208,
-      420,
-      231
+      2160,
+      2160,
+      2160,
+      2160,
+      2160,
+      2160,
+      2160,
+      2160,
+      2160,
+      2160,
+      2160,
+      2160,
+      2160,
+      2160,
+      2160,
+      2160,
+      2160,
+      2160,
+      2160,
+      2160,
+      2160,
+      2160,
+      2160,
+      2160
     ]
   },
-  "nextIntervalSeconds": 180
+  "nextIntervalSeconds": 2160
 }
