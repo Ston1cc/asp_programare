@@ -85,13 +85,31 @@ const BASE_CATEGORIES = [
 // Fiecare (categorie, locatie) e monitorizat separat -- pentru categoriile teoretice
 // exista o singura locatie, deci eticheta ramane simpla; pentru cele practice, cu 3
 // filiale, eticheta include locatia ca sa fie clar unde anume s-a deschis ziua.
-export const CATEGORIES = BASE_CATEGORIES.flatMap((cat) =>
+// Practicul exista in doua variante, dupa cutia de viteze (/setari alege una) -- servicii ASP
+// separate, cu calendare separate, deci si chei separate in state. Cheile de la mecanica au ramas
+// cele de dinainte, ca state-ul existent sa fie valabil. Teoreticul nu depinde de cutie (null).
+function gearboxVariants(cat) {
+  if (cat.examType !== 'practic') return [{ ...cat, gearbox: null }];
+  return [
+    { ...cat, gearbox: 'mecanica' },
+    {
+      ...cat,
+      gearbox: 'automata',
+      keySuffix: '-automat',
+      label: `${cat.label} (automat)`,
+      servicePath: cat.servicePath.replace(/BMechanical$/, 'BAutomatic'),
+    },
+  ];
+}
+
+export const CATEGORIES = BASE_CATEGORIES.flatMap(gearboxVariants).flatMap((cat) =>
   cat.locations.map((loc) => ({
-    key: cat.locations.length > 1 ? `${cat.key}-${loc.id}` : cat.key,
+    key: (cat.locations.length > 1 ? `${cat.key}-${loc.id}` : cat.key) + (cat.keySuffix ?? ''),
     label: cat.locations.length > 1 ? `${cat.label} — ${loc.short}` : cat.label,
     emoji: cat.emoji,
     examType: cat.examType,
     urgent: cat.urgent,
+    gearbox: cat.gearbox,
     servicePath: cat.servicePath,
     locationName: loc.name,
     locationId: loc.id,

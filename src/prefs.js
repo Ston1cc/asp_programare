@@ -30,9 +30,12 @@ export const DEFAULT_PREFS = {
   obisnuit: true,
   urgent: true,
   locations: { radautanu: true, ieasilor: true, salcamilor: true },
+  gearbox: 'mecanica', // 'mecanica' | 'automata' -- doar pentru practic, una singura
   before: null, // "YYYY-MM-DD" sau null
   lastExam: null, // "YYYY-MM-DD" sau null -- data ultimului examen; vezi MIN_GAP_DAYS
 };
+
+const GEARBOXES = new Set(['mecanica', 'automata']);
 
 const LOCATION_KEYS = Object.keys(DEFAULT_PREFS.locations);
 
@@ -73,6 +76,7 @@ export function normalizePrefs(raw) {
     obisnuit: bool(r.obisnuit, DEFAULT_PREFS.obisnuit),
     urgent: bool(r.urgent, DEFAULT_PREFS.urgent),
     locations: Object.fromEntries(LOCATION_KEYS.map((k) => [k, bool(rLoc[k], DEFAULT_PREFS.locations[k])])),
+    gearbox: GEARBOXES.has(r.gearbox) ? r.gearbox : DEFAULT_PREFS.gearbox,
     before: isoDateOrNull(r.before),
     lastExam: isoDateOrNull(r.lastExam),
   };
@@ -86,6 +90,7 @@ export function normalizePrefs(raw) {
 export function categoryMatchesPrefs(category, prefs) {
   if (category.examType === 'teoretic' && !prefs.teoretic) return false;
   if (category.examType === 'practic' && !prefs.practic) return false;
+  if (category.gearbox && category.gearbox !== prefs.gearbox) return false;
   if (category.urgent && !prefs.urgent) return false;
   if (!category.urgent && !prefs.obisnuit) return false;
   if (category.examType === 'practic' && prefs.locations[category.locationId] === false) return false;
@@ -126,11 +131,16 @@ export function applyPrefsToEvents(prefs, { earlierDays, newLaterDays }) {
 const TOGGLE_KEYS = new Set(['teoretic', 'practic', 'obisnuit', 'urgent']);
 
 /**
- * Inverseaza un flag dupa `path` ('teoretic'/'practic'/'obisnuit'/'urgent' sau 'loc:<id>').
+ * Inverseaza un flag dupa `path` ('teoretic'/'practic'/'obisnuit'/'urgent' sau 'loc:<id>'), ori
+ * alege cutia de viteze ('gear:mecanica' / 'gear:automata').
  * Un path necunoscut (buton dintr-un mesaj vechi) intoarce prefs neschimbate, nu arunca.
  */
 export function togglePref(prefs, path) {
   if (TOGGLE_KEYS.has(path)) return { ...prefs, [path]: !prefs[path] };
+  if (path.startsWith('gear:')) {
+    const gearbox = path.slice('gear:'.length);
+    return GEARBOXES.has(gearbox) ? { ...prefs, gearbox } : prefs;
+  }
   if (path.startsWith('loc:')) {
     const loc = path.slice('loc:'.length);
     if (!(loc in prefs.locations)) return prefs;
@@ -180,6 +190,10 @@ export function buildSettingsKeyboard(prefs) {
         { text: toggleLabel(prefs.urgent, 'Urgent'), callback_data: 'pref:urgent' },
       ],
       [
+        { text: `${prefs.gearbox === 'mecanica' ? '🔘' : '⚪'} Cutie mecanică`, callback_data: 'pref:gear:mecanica' },
+        { text: `${prefs.gearbox === 'automata' ? '🔘' : '⚪'} Cutie automată`, callback_data: 'pref:gear:automata' },
+      ],
+      [
         { text: toggleLabel(prefs.locations.radautanu, 'Rădăuțanu'), callback_data: 'pref:loc:radautanu' },
         { text: toggleLabel(prefs.locations.ieasilor, 'Ieșilor'), callback_data: 'pref:loc:ieasilor' },
         { text: toggleLabel(prefs.locations.salcamilor, 'Salcâmilor'), callback_data: 'pref:loc:salcamilor' },
@@ -204,7 +218,7 @@ export function buildSettingsSummary() {
   return [
     `⚙️ *${escapeMarkdownV2('Setările tale')}*`,
     '',
-    escapeMarkdownV2('Apasă un buton ca să pornești/oprești. Doar ce e ✅ apare la /acum și în alertele automate. Filialele se aplică doar la practic. „Până la" limitează alertele la date până în ziua aleasă. Cu „Ultimul examen" + „Până la", primești alerte doar pentru date între cele două (ex: 25–28 dec). Doar cu „Ultimul examen", datele din primele 5 zile (teoretic) sau 10 zile (practic) după examen sunt ascunse. Primești alertă doar când se deschide o zi mai devreme decât cea mai apropiată zi rezervabilă știută, niciodată pentru zile noi mai târzii.'),
+    escapeMarkdownV2('Apasă un buton ca să pornești/oprești. Doar ce e ✅ apare la /acum și în alertele automate. Cutia de viteze (mecanică sau automată) și filialele se aplică doar la practic. „Până la" limitează alertele la date până în ziua aleasă. Cu „Ultimul examen" + „Până la", primești alerte doar pentru date între cele două (ex: 25–28 dec). Doar cu „Ultimul examen", datele din primele 5 zile (teoretic) sau 10 zile (practic) după examen sunt ascunse. Primești alertă doar când se deschide o zi mai devreme decât cea mai apropiată zi rezervabilă știută, niciodată pentru zile noi mai târzii.'),
   ].join('\n');
 }
 

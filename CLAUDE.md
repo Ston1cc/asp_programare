@@ -247,6 +247,10 @@ because they have fundamentally different latency requirements.
   wrong service — a silent failure that happened to mirror obișnuit's calendar. Confirmed
   live via the site's own "calendar informativ" widget (visible mid-flow before payment,
   network-tab-captured) that real urgent dates are genuinely earlier than obișnuit's.
+- **Gearbox (`prefs.gearbox`, added 16.12.2026):** `/setari` picks `mecanica` (default) or `automata`, one at a
+  time, practic only. `CATEGORIES` holds both variants (14 entries); automatic ones use `BAutomatic` and keys
+  suffixed `-automat`, so switching forgets the other variant's state and starts a silent baseline. A run still
+  reads at most 8 categories.
 - **`src/state.js`** — persistence + diff logic, used only by the periodic checker (the
   webhook never touches this). Tracks, per category, the *earliest known available date*
   (not just a raw list of slots), and only fires a priority alert when that minimum gets

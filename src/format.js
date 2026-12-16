@@ -139,6 +139,7 @@ function groupCategoryResults(categoryResults) {
     if (!map.has(key)) {
       map.set(key, {
         examType: cr.category.examType,
+        gearbox: cr.category.gearbox,
         emoji: cr.category.emoji,
         locationShort: cr.category.locationShort,
         locationAbbr: cr.category.locationAbbr,
@@ -275,7 +276,8 @@ function buildLiveClosestLines(groups, now) {
     }
   }
   if (practic.length > 0) {
-    lines.push(`🚦 *${escapeMarkdownV2('Practic')}*`);
+    const title = practic[0].gearbox === 'automata' ? 'Practic · cutie automată' : 'Practic · cutie mecanică';
+    lines.push(`🚦 *${escapeMarkdownV2(title)}*`);
     for (const g of practic) {
       lines.push(...liveGroupLines(g, now, { withLocation: true }));
       lines.push('');
