@@ -1,12 +1,16 @@
 {
-  "lastRun": "2026-12-16T10:41:53.663Z",
+  "lastRun": "2026-12-16T11:45:20.811Z",
   "lastHeartbeatDate": "2026-12-16",
   "consecutiveFailures": 0,
   "earliest": {
     "practic-urgent-salcamilor": "2027-01-11",
-    "practic-obisnuit-salcamilor": "2027-01-18"
+    "practic-obisnuit-salcamilor": "2026-12-22"
   },
   "slots": {
+    "practic-obisnuit-salcamilor|2026-12-22": {
+      "date": "2026-12-22",
+      "timeSlots": 1
+    },
     "practic-obisnuit-salcamilor|2027-01-18": {
       "date": "2027-01-18",
       "timeSlots": 2
@@ -17,7 +21,7 @@
     },
     "practic-obisnuit-salcamilor|2027-01-20": {
       "date": "2027-01-20",
-      "timeSlots": 11
+      "timeSlots": 12
     },
     "practic-obisnuit-salcamilor|2027-01-21": {
       "date": "2027-01-21",
@@ -33,7 +37,7 @@
     },
     "practic-obisnuit-salcamilor|2027-01-26": {
       "date": "2027-01-26",
-      "timeSlots": 13
+      "timeSlots": null
     },
     "practic-obisnuit-salcamilor|2027-01-27": {
       "date": "2027-01-27",
@@ -79,7 +83,7 @@
   "rateLimitedUntil": null,
   "aspDaily": {
     "date": "2026-12-16",
-    "count": 102
+    "count": 124
   },
   "backupRateLimitedUntil": null,
   "aspDailyBackup": {
@@ -142,7 +146,7 @@
         5,
         9,
         9,
-        12,
+        13,
         12,
         14,
         22,
@@ -158,45 +162,45 @@
         3,
         26,
         28,
-        22,
+        23,
         12,
         49,
         4
       ],
-      "openings": 144,
-      "days": 186
+      "openings": 145,
+      "days": 187
     }
   },
   "schedule": {
     "active": true,
-    "samples": 144,
+    "samples": 145,
     "runsPerDay": 160,
     "intervals": [
-      1213,
-      1213,
-      1213,
+      1215,
+      1215,
+      1215,
       1616,
       1616,
       1616,
       1616,
-      971,
-      971,
-      405,
-      607,
-      405,
-      405,
-      324,
-      324,
-      286,
-      195,
-      374,
-      810,
-      405,
-      442,
-      486,
-      971,
-      540
+      974,
+      974,
+      407,
+      610,
+      407,
+      407,
+      306,
+      326,
+      288,
+      196,
+      376,
+      812,
+      407,
+      444,
+      488,
+      974,
+      542
     ]
   },
-  "nextIntervalSeconds": 405
+  "nextIntervalSeconds": 306
 }
