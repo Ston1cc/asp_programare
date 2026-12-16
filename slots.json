@@ -1,5 +1,5 @@
 {
-  "lastRun": "2026-12-16T06:33:34.572Z",
+  "lastRun": "2026-12-16T07:39:41.970Z",
   "lastHeartbeatDate": "2026-12-16",
   "consecutiveFailures": 0,
   "earliest": {
@@ -9,11 +9,11 @@
   "slots": {
     "practic-obisnuit-salcamilor|2027-01-18": {
       "date": "2027-01-18",
-      "timeSlots": 4
+      "timeSlots": 3
     },
     "practic-obisnuit-salcamilor|2027-01-19": {
       "date": "2027-01-19",
-      "timeSlots": 11
+      "timeSlots": 10
     },
     "practic-obisnuit-salcamilor|2027-01-20": {
       "date": "2027-01-20",
@@ -79,7 +79,7 @@
   "rateLimitedUntil": null,
   "aspDaily": {
     "date": "2026-12-16",
-    "count": 40
+    "count": 54
   },
   "backupRateLimitedUntil": null,
   "aspDailyBackup": {
@@ -198,5 +198,5 @@
       540
     ]
   },
-  "nextIntervalSeconds": 971
+  "nextIntervalSeconds": 405
 }
