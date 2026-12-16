@@ -1,11 +1,52 @@
 {
-  "lastRun": "2026-12-16T05:23:39.326Z",
-  "lastHeartbeatDate": "2026-12-15",
-  "consecutiveFailures": 29,
+  "lastRun": "2026-12-16T06:33:34.572Z",
+  "lastHeartbeatDate": "2026-12-16",
+  "consecutiveFailures": 0,
   "earliest": {
-    "practic-urgent-salcamilor": "2027-01-11"
+    "practic-urgent-salcamilor": "2027-01-11",
+    "practic-obisnuit-salcamilor": "2027-01-18"
   },
   "slots": {
+    "practic-obisnuit-salcamilor|2027-01-18": {
+      "date": "2027-01-18",
+      "timeSlots": 4
+    },
+    "practic-obisnuit-salcamilor|2027-01-19": {
+      "date": "2027-01-19",
+      "timeSlots": 11
+    },
+    "practic-obisnuit-salcamilor|2027-01-20": {
+      "date": "2027-01-20",
+      "timeSlots": 11
+    },
+    "practic-obisnuit-salcamilor|2027-01-21": {
+      "date": "2027-01-21",
+      "timeSlots": 12
+    },
+    "practic-obisnuit-salcamilor|2027-01-22": {
+      "date": "2027-01-22",
+      "timeSlots": 12
+    },
+    "practic-obisnuit-salcamilor|2027-01-25": {
+      "date": "2027-01-25",
+      "timeSlots": 12
+    },
+    "practic-obisnuit-salcamilor|2027-01-26": {
+      "date": "2027-01-26",
+      "timeSlots": 13
+    },
+    "practic-obisnuit-salcamilor|2027-01-27": {
+      "date": "2027-01-27",
+      "timeSlots": null
+    },
+    "practic-obisnuit-salcamilor|2027-01-28": {
+      "date": "2027-01-28",
+      "timeSlots": null
+    },
+    "practic-obisnuit-salcamilor|2027-01-29": {
+      "date": "2027-01-29",
+      "timeSlots": null
+    },
     "practic-urgent-salcamilor|2027-01-11": {
       "date": "2027-01-11",
       "timeSlots": 9
@@ -24,19 +65,21 @@
     },
     "practic-urgent-salcamilor|2027-01-15": {
       "date": "2027-01-15",
-      "timeSlots": 12
+      "timeSlots": 13
     }
   },
   "initialized": {
-    "practic-urgent-salcamilor": true
+    "practic-urgent-salcamilor": true,
+    "practic-obisnuit-salcamilor": true
   },
   "horizon": {
-    "practic-urgent-salcamilor": "2027-01-15"
+    "practic-urgent-salcamilor": "2027-01-15",
+    "practic-obisnuit-salcamilor": "2027-01-29"
   },
   "rateLimitedUntil": null,
   "aspDaily": {
     "date": "2026-12-16",
-    "count": 30
+    "count": 40
   },
   "backupRateLimitedUntil": null,
   "aspDailyBackup": {
@@ -127,33 +170,33 @@
   "schedule": {
     "active": true,
     "samples": 144,
-    "runsPerDay": 320,
+    "runsPerDay": 160,
     "intervals": [
-      533,
-      533,
-      533,
-      710,
-      710,
-      710,
-      710,
-      427,
-      427,
-      180,
-      267,
-      180,
-      180,
-      180,
-      180,
-      180,
-      180,
-      180,
-      356,
-      180,
-      194,
-      214,
-      427,
-      237
+      1213,
+      1213,
+      1213,
+      1616,
+      1616,
+      1616,
+      1616,
+      971,
+      971,
+      405,
+      607,
+      405,
+      405,
+      324,
+      324,
+      286,
+      195,
+      374,
+      810,
+      405,
+      442,
+      486,
+      971,
+      540
     ]
   },
-  "nextIntervalSeconds": 427
+  "nextIntervalSeconds": 971
 }
