@@ -35,7 +35,9 @@ export default async function handler(req, res) {
     const [status, alerted] = await Promise.all([getStatus('owner'), getWatchdogAlert()]);
     const verdict = evaluateWatchdog(status, new Date(), alerted);
 
-    if (verdict.action !== 'none') {
+    // Mesajele pe Telegram sunt oprite implicit (16.12.2026: botul scrie doar pentru zile mai
+    // devreme). WATCHDOG_ALERTS=on le reporneste; starea se vede oricum in raspuns si in /status.
+    if (verdict.action !== 'none' && process.env.WATCHDOG_ALERTS === 'on') {
       const cfg = loadConfig();
       const text = buildWatchdogMessage(verdict.action, verdict);
       // Butonul duce direct la workflow; la recuperare nu mai are rost.

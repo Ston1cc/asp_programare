@@ -34,7 +34,7 @@ export function buildPaymentInstructionsMessage(env = process.env) {
     `💳 *${escapeMarkdownV2(`Acces la notificări — ${getPriceMdl(env)} MDL, plată unică`)}*`,
     '',
     escapeMarkdownV2(
-      'Primești automat pe Telegram alerte când apar zile libere mai devreme la examen, un rezumat zilnic la 07:30 și comanda /acum.',
+      'Primești automat pe Telegram alerte când apar zile libere mai devreme la examen și comanda /acum.',
     ),
     '',
     `*${escapeMarkdownV2('Cum plătești:')}*`,

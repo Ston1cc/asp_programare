@@ -1,5 +1,5 @@
-// Notificari automate pentru invitatii aprobati: acelasi lucru ca pentru proprietar (alerta
-// cand apare o zi mai devreme / noua + rezumat zilnic la 07:30), dar pe datele FIECARUIA
+// Notificari automate pentru invitatii aprobati: acelasi lucru ca pentru proprietar (doar alerta
+// cand apare o zi mai devreme), dar pe datele FIECARUIA
 // (IDNP-ul lui, cota ASP a lui) si cu state-ul lui in Redis. Rulat de api/notify-guests.js
 // (Vercel), apelat din .github/workflows/check.yml dupa verificarea proprietarului -- NU din
 // src/index.js: datele invitatilor sunt criptate cu USER_DATA_KEY, care ramane doar in
@@ -11,17 +11,12 @@ import { checkPerson } from './check.js';
 import { EMPTY_STATE } from './state.js';
 import { normalizePrefs, selectCategories } from './prefs.js';
 import { BUDGET_PER_IDNP, budgetInterval } from './stats.js';
-import { buildRateLimitMessage, escapeMarkdownV2 } from './format.js';
-import { sendTelegramMessage, REGISTERED_KEYBOARD, BOOKING_KEYBOARD } from './telegram.js';
+import { escapeMarkdownV2 } from './format.js';
+import { sendTelegramMessage, BOOKING_KEYBOARD } from './telegram.js';
 import { hasValidConsent, buildConsentPrompt, CONSENT_KEYBOARD, CONSENT_RENEWAL_INTRO } from './consent.js';
 
 // Optiunea de oprire trebuie sa fie vizibila in FIECARE mesaj automat, nu doar la inceput.
 const OPT_OUT_FOOTER = `🔕 ${escapeMarkdownV2('Nu mai vrei notificări automate? Apasă /notificari')}`;
-const FIRST_RUN_FOOTER =
-  `ℹ️ ${escapeMarkdownV2(
-    'De acum primești automat alerte când apar date mai devreme, plus un rezumat zilnic la 07:30. ' +
-      'Le poți opri oricând cu /notificari (/acum merge în continuare).',
-  )}`;
 
 // Intervalul fiecarui invitat vine din bugetul lui: fiecare are cota lui ASP (~181-200 cereri/zi,
 // BUDGET_PER_IDNP cu rezerva), iar o verificare costa cate o cerere per categorie activa in /setari.
@@ -83,20 +78,12 @@ async function runGuest({ store, telegram, guest, now, cache }) {
     `[guest] chat=${chatId} checked asp_429=${result.rateLimit ? `until=${new Date(result.rateLimit.until).toISOString()}` : 'no'} messages=${result.messages.length}`,
   );
 
-  const messages = [];
-  if (result.rateLimit) {
-    // Aceeasi blocare pe care o foloseste si /acum -- si o singura notificare pe blocare:
-    // rularile urmatoare sar peste invitat pana expira.
-    await store.setAspBlock(person.idnp, result.rateLimit.until);
-    messages.push(buildRateLimitMessage({ until: result.rateLimit.until, countToday: 0, now }));
-  }
-  messages.push(...result.messages);
+  // Aceeasi blocare pe care o foloseste si /acum; fara mesaj, rularile urmatoare sar peste invitat.
+  if (result.rateLimit) await store.setAspBlock(person.idnp, result.rateLimit.until);
 
-  for (let i = 0; i < messages.length; i++) {
-    const footer = i === 0 && result.isFirstEverRun ? FIRST_RUN_FOOTER : OPT_OUT_FOOTER;
-    // Butonul de programare doar pe mesajele cu date, nu pe cel de limita ASP.
-    const markup = result.messages.includes(messages[i]) ? BOOKING_KEYBOARD : REGISTERED_KEYBOARD;
-    await sendTelegramMessage({ botToken: telegram.botToken, chatId }, withFooter(messages[i], footer), markup);
+  const { messages } = result;
+  for (const message of messages) {
+    await sendTelegramMessage({ botToken: telegram.botToken, chatId }, withFooter(message, OPT_OUT_FOOTER), BOOKING_KEYBOARD);
   }
 
   // Salvat DUPA trimitere: daca Telegram a refuzat (eroare trecatoare), state-ul vechi ramane

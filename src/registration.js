@@ -41,7 +41,7 @@ export const DELETE_CONFIRM_KEYBOARD = {
 // Raspunsurile la /notificari spun mereu si ce se intampla ACUM si cum se schimba -- cerinta
 // explicita: faptul ca notificarile pot fi oprite trebuie sa fie evident, nu ascuns.
 export const NOTIFY_ON_MESSAGE = `🔔 ${escapeMarkdownV2(
-  'Notificări pornite: primești automat alerte când apar date mai devreme + un rezumat zilnic la 07:30. Apasă din nou /notificari ca să le oprești.',
+  'Notificări pornite: primești automat alerte când apar date mai devreme. Apasă din nou /notificari ca să le oprești.',
 )}`;
 export const NOTIFY_OFF_MESSAGE = `🔕 ${escapeMarkdownV2(
   'Notificări oprite. /acum merge în continuare. Apasă din nou /notificari ca să le pornești.',
@@ -167,7 +167,7 @@ export function advanceRegistration(pending, text) {
     }
     return {
       reply: `✅ ${escapeMarkdownV2(
-        'Gata! Poți verifica acum cu /acum. De acum primești și notificări automate (alerte când apar date mai devreme + rezumat zilnic la 07:30). Le poți opri oricând cu /notificari.',
+        'Gata! Poți verifica acum cu /acum. De acum primești și notificări automate (alerte când apar date mai devreme). Le poți opri oricând cu /notificari.',
       )}`,
       person: { idnp: pending.idnp, seriaAndNumber: pending.seria, issueDate },
     };
@@ -247,7 +247,7 @@ export function buildHelpMessage({ isOwner, hasPerson, needsApproval }) {
   } else if (hasPerson) {
     lines.push(cmdLine('/acum', 'verifică live cele mai apropiate date, cu datele tale salvate'));
     lines.push(cmdLine('/setari', 'alege ce categorii/filiale/dată-țintă apar la /acum și în alerte'));
-    lines.push(cmdLine('/notificari', 'pornește/oprește notificările automate (alerte + rezumat 07:30)'));
+    lines.push(cmdLine('/notificari', 'pornește/oprește notificările automate (alerte pentru date mai devreme)'));
     lines.push(cmdLine('/sterge', 'șterge datele tale salvate (IDNP/serie/dată) și retrage acordul'));
   } else if (needsApproval) {
     // Nu aratam /inregistrare aici -- inainte de aprobare, comanda doar retrimite/

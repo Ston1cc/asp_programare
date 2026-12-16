@@ -21,6 +21,16 @@ The webhook function (`api/telegram-webhook.js`) can't be run locally the same w
 a Vercel serverless function. Test it by curling the deployed URL directly (see README's
 webhook section), or by unit-testing `src/live.js`'s `buildLiveReply` in isolation.
 
+## Automatic messages (changed 16.12.2026, owner's request)
+
+The **only** unsolicited message with exam info is the "earlier date opened" alert (owner and guests).
+No daily 07:30 summary, no first-run message, no rate-limit / backup-switch / read-failure messages,
+and watchdog messages are off unless `WATCHDOG_ALERTS=on`. This overrides older mentions below of a
+heartbeat, summary or those notices (the builders in `format.js` remain, unused). Command replies,
+access requests and the guest consent prompt are unaffected. Date window: with both `lastExam` and
+`before` set, alerts cover `[lastExam, before]` inclusive with no retake gap; `MIN_GAP_DAYS` applies
+only when `before` is unset.
+
 ## Architecture
 
 Two independent pieces, both plain HTTP clients against ASP's public JSON API, sharing the

@@ -1,5 +1,5 @@
 // Verificarea unei singure persoane: fetch pe toate categoriile, diff fata de state-ul ei,
-// alerta + heartbeat zilnic. Partajata intre proprietar (src/index.js, state in fisier) si
+// alerta pentru zile mai devreme (singurul mesaj automat, din 16.12.2026). Partajata intre proprietar (src/index.js, state in fisier) si
 // invitati (src/guests.js, state in Redis) ca logica sa nu fie duplicata. Nu trimite nimic
 // si nu scrie nimic -- intoarce mesajele si noul state, apelantul decide ce face cu ele.
 
@@ -9,29 +9,19 @@ import { computeDiff, forgetCategories } from './state.js';
 import {
   DEFAULT_PREFS,
   applyPrefsToEvents,
-  filterCategoryResultsByPrefs,
   hasDateWindow,
   selectCategories,
   withinWindow,
 } from './prefs.js';
-import {
-  filterCurrentAndNextMonth,
-  buildAlertMessage,
-  buildHeartbeatMessage,
-  getLocalDateString,
-  getLocalParts,
-} from './format.js';
-
-export const HEARTBEAT_HOUR = 7;
-export const HEARTBEAT_MINUTE = 30;
+import { filterCurrentAndNextMonth, buildAlertMessage } from './format.js';
 
 /**
  * `cache` (optional, un Map per rulare) -- partajat intre persoane: get-service/locations
  * nu contin IDNP, deci raspunsul e acelasi pentru toti; doar `dates` se cere per persoana.
  *
  * Intoarce { nextState, messages, categoryResults, errors, rateLimit, attempted,
- * isFirstEverRun }. `messages` = doar mesajele de DATE (alerta + heartbeat); mesajul de
- * limita ASP si alerta de esec le adauga apelantul (difera intre proprietar si invitati).
+ * events }. `messages` = doar alerta pentru zile mai devreme (sau nimic): nu exista rezumat
+ * zilnic, mesaj de pornire, de limita ASP sau de esec.
  * La prima RateLimitError opreste bucla -- restul categoriilor ar primi acelasi 429.
  *
  * `prefs` (src/prefs.js, /setari): categoriile dezactivate NU se citesc (cota ASP) si sunt uitate
@@ -65,10 +55,6 @@ export async function checkPerson({ person, state, now = new Date(), cache, cate
     }
   }
 
-  // Prima rulare vreodata (nicio categorie n-a fost initializata pana acum) -- folosit mai
-  // jos ca sa trimitem o confirmare clara ca monitorul a pornit, in loc sa taci pana la
-  // primul eveniment real sau pana la ora heartbeat-ului.
-  const isFirstEverRun = Object.keys(state.initialized ?? {}).length === 0;
   const messages = [];
 
   // Categoriile dezactivate nu se mai citesc, deci le uitam din state: la reactivare, prima citire
@@ -101,23 +87,5 @@ export async function checkPerson({ person, state, now = new Date(), cache, cate
     if (alertMsg) messages.push(alertMsg);
   }
 
-  // Rezumatul/prima citire arata doar categoriile alese; daca nu a ramas niciuna, nu trimitem
-  // un rezumat gol, dar ziua de rezumat se considera tratata (altfel se reincearca la fiecare rulare).
-  const shownResults = filterCategoryResultsByPrefs(prefs, categoryResults);
-
-  const { hour: localHour, minute: localMinute } = getLocalParts(now);
-  const todayLocal = getLocalDateString(now);
-  const heartbeatDue =
-    localHour * 60 + localMinute >= HEARTBEAT_HOUR * 60 + HEARTBEAT_MINUTE &&
-    nextState.lastHeartbeatDate !== todayLocal;
-  if (heartbeatDue && categoryResults.length > 0) {
-    if (shownResults.length > 0) messages.push(buildHeartbeatMessage({ categoryResults: shownResults, now }));
-    nextState = { ...nextState, lastHeartbeatDate: todayLocal };
-  } else if (isFirstEverRun && shownResults.length > 0) {
-    // Fara asta, daca prima rulare cade inainte de ora heartbeat-ului, persoana nu primeste
-    // niciun mesaj si nu are cum sa stie ca monitorul chiar functioneaza.
-    messages.push(buildHeartbeatMessage({ categoryResults: shownResults, now, title: 'Monitor pornit — prima citire' }));
-  }
-
-  return { nextState, messages, categoryResults, errors, rateLimit, attempted, isFirstEverRun, events };
+  return { nextState, messages, categoryResults, errors, rateLimit, attempted, events };
 }

@@ -1,4 +1,4 @@
-// Notificarile automate ale invitatilor (alerte + rezumat 07:30). Functie Vercel apelata
+// Notificarile automate ale invitatilor (doar alerte pentru zile mai devreme). Functie Vercel apelata
 // din .github/workflows/check.yml dupa verificarea proprietarului, cu un secret de tip
 // Bearer. Ruleaza AICI (nu in CI) pentru ca datele invitatilor sunt criptate cu
 // USER_DATA_KEY, care ramane doar in Vercel -- nu e copiata in GitHub.

@@ -20,10 +20,10 @@ când contează: **când poți programa mai devreme decât înainte**.
   practicul pe 3 filiale din Chișinău (Rădăuțanu, Calea Ieșilor, Salcâmilor).
 - **Alertă 🔥 doar pentru zile mai devreme** decât cea mai devreme dată cunoscută pe categorie.
   Zilele noi care apar după ea nu generează mesaje.
-- **Rezumat zilnic la 07:30** cu cele mai apropiate date pe fiecare categorie.
+- **Niciun alt mesaj automat:** fără rezumat zilnic, fără mesaje de limită ASP sau de eroare.
 - **`/acum`:** verificare live în 1-2 secunde, la cerere.
-- **`/setari`:** alegi ce urmărești (teoretic/practic, obișnuit/urgent, filiale) și o dată-țintă
-  („anunță-mă doar pentru date până la…”).
+- **`/setari`:** alegi ce urmărești (teoretic/practic, obișnuit/urgent, filiale) și o fereastră de
+  date („Ultimul examen” 25 dec + „Până la” 28 dec = alerte doar pentru 25–28 dec).
 - **Mai mulți utilizatori:** alte persoane pot folosi botul pe propriile date, după aprobarea
   proprietarului, și primesc aceleași alerte automate (le pot opri cu `/notificari`).
 
@@ -77,12 +77,12 @@ ASP acceptă un număr limitat de cereri `qmatic/dates` pe zi **per IDNP** (obse
 apoi răspunde cu HTTP 429 până la 00:00 UTC (03:00 la Chișinău, ora de vară). O verificare
 completă costă până la 8 cereri (câte una pe categorie activă din `/setari`: dezactivând teoreticul sau filiale, scade). Din acest motiv intervalul se calculează din buget (160 de cereri pe zi pe IDNP): 86400 s × categorii active ÷ buget. Cu 1 categorie activă verifică la ~9 minute, cu 2 la ~18, cu 4 la ~36, cu toate cele 8 la ~72 de minute (cu IDNP-ul de rezervă, jumătate din aceste valori). Rămâne puțin loc pentru `/acum` pe același IDNP.
 
-La primul 429, botul nu mai reîncearcă: trimite un singur mesaj de pauză și nu mai face nicio
-cerere pentru acel IDNP până la resetare. Fiecare utilizator are propria cotă, pe propriul IDNP.
+La primul 429, botul nu mai reîncearcă: fără niciun mesaj, nu mai face nicio
+cerere pentru acel IDNP până la resetare (se vede în `/status`). Fiecare utilizator are propria cotă, pe propriul IDNP.
 
 **IDNP de rezervă (opțional, al tău):** setează `ASP_IDNP_2`, `ASP_DOC_SERIES_2` și
 `ASP_DOC_ISSUE_DATE_2` (în `.env` și ca secrete GitHub). Când IDNP-ul principal primește 429,
-verificările continuă pe cel de rezervă, cu cota lui; botul te anunță o singură dată. Pauza
+verificările continuă pe cel de rezervă, cu cota lui, fără mesaj. Pauza
 completă începe doar când ambele sunt limitate.
 
 ## Statistici și cadență adaptivă
@@ -173,7 +173,7 @@ salvate devin ilizibile și invitații trebuie să se reînregistreze.
 
 ```
 src/
-├─ index.js         verificarea periodică a proprietarului (alertă, rezumat, limita ASP)
+├─ index.js         verificarea periodică a proprietarului (alertă, limita ASP)
 ├─ check.js         verificarea unei persoane: fetch + diff + mesaje (comun proprietar/invitați)
 ├─ guests.js        notificările automate ale invitaților
 ├─ asp.js           clientul API ASP (cu retry, timeout, fără retry la 429)
@@ -203,12 +203,14 @@ state/slots.json         starea checker-ului (ignorat pe master; trăiește pe b
 - Doar Chișinău și categoria B; practicul e fixat pe cutie manuală (`BMechanical` în
   `src/config.js`; `BAutomatic` există și a fost verificat).
 - Cadența e limitată de cota zilnică ASP per IDNP, nu de infrastructură.
-- API-ul ASP nu e public documentat: dacă portalul își schimbă structura, botul raportează eroarea
-  (după 3 rulări eșuate la rând) în loc să spună „nu sunt locuri”.
+- API-ul ASP nu e public documentat: dacă portalul își schimbă structura, rulările eșuează
+  (vizibil în `/status` și în Actions), fără mesaj pe Telegram.
 - GitHub poate anula joburile; lanțul se reia din cron-ul de siguranță, cu o pauză de cel mult
   câteva ore.
 
 ## Watchdog (alertă când lanțul se oprește)
+
+Mesajele watchdog-ului sunt **oprite implicit**; se pornesc cu `WATCHDOG_ALERTS=on` în Vercel.
 
 Dacă jobul din GitHub Actions se rupe, nu primești verificări și nici nu știi. `/api/watchdog` (Vercel) 
 compară ultima verificare din Redis cu intervalul așteptat și îți scrie pe Telegram o singură dată la 
@@ -221,7 +223,7 @@ la 5 minute. Opțional setează `WATCHDOG_SECRET` în Vercel și folosește `?ke
 - **Push-ul nu declanșează deploy pe Vercel** (plan Hobby, repo privat): autorul commit-ului
   trebuie să fie un email verificat pe contul GitHub care deține repo-ul. Alternativ:
   `vercel --prod --yes`.
-- **„ASP a limitat cererile”**: cota zilnică a IDNP-ului e epuizată; botul reia singur după 03:00.
+- **Limită ASP activă în `/status`**: cota zilnică a IDNP-ului e epuizată; botul reia singur după 03:00.
   Dacă se întâmplă des, crește `interval_seconds`.
 - **Botul nu răspunde la comenzi**: verifică `TELEGRAM_WEBHOOK_SECRET` (aceeași valoare în Vercel
   și la `setWebhook`) și protecția de deployment din Vercel.

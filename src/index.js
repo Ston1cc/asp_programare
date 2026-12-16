@@ -1,5 +1,5 @@
 // Orchestrator: interogheaza ASP pentru toate categoriile, calculeaza diff-ul fata de
-// rularea anterioara, trimite alerte + heartbeat zilnic pe Telegram, salveaza state-ul.
+// rularea anterioara, trimite pe Telegram doar alertele pentru zile mai devreme, salveaza state-ul.
 // Doar proprietarul (datele din .env, state in fisier). Notificarile invitatilor ruleaza
 // separat, in api/notify-guests.js (Vercel), apelat din check.yml dupa acest script -- ca
 // cheia de criptare a datelor lor sa nu trebuiasca copiata in GitHub.
@@ -7,7 +7,6 @@
 import { fileURLToPath } from 'node:url';
 import { VERCEL_BASE_URL, loadConfig } from './config.js';
 import { loadState, saveState } from './state.js';
-import { buildBackupSwitchMessage, buildFailureMessage, buildRateLimitMessage } from './format.js';
 import { fetchCategoryDates, RateLimitError } from './asp.js';
 import { sendTelegramMessage, BOOKING_KEYBOARD } from './telegram.js';
 import { checkPerson } from './check.js';
@@ -23,7 +22,6 @@ import {
 } from './stats.js';
 
 const STATE_PATH = fileURLToPath(new URL('../state/slots.json', import.meta.url));
-const FAILURE_THRESHOLD = 3;
 
 /**
  * Setarile (/setari) ale proprietarului stau in Redis, accesibil doar de pe Vercel -- le cerem
@@ -73,8 +71,6 @@ async function runOwner(config, now, cache) {
     await saveState(STATE_PATH, state);
     return false;
   }
-  const primaryBlockedAtStart = Boolean(primary.blockedUntil);
-
   // Contor zilnic (ziua UTC, ca resetul ASP) -- doar pentru vizibilitate in loguri.
   const todayUtc = now.toISOString().slice(0, 10);
   if (state.aspDaily?.date !== todayUtc) state.aspDaily = { date: todayUtc, count: 0 };
@@ -101,42 +97,22 @@ async function runOwner(config, now, cache) {
 
   const prefs = await loadOwnerPrefs();
   const result = await checkPerson({ person: config.person, state, now, cache, prefs, fetchDates });
-  const { messages: dataMessages, categoryResults, errors, rateLimit } = result;
+  // Singurele mesaje automate: alertele pentru zile mai devreme. Limita ASP, trecerea pe rezerva
+  // si esecurile de citire se vad doar in loguri si in /status.
+  const { messages, categoryResults, errors, rateLimit } = result;
   const nextState = result.nextState;
   nextState.aspDaily = { date: todayUtc, count: state.aspDaily.count + primary.count };
   nextState.aspDailyBackup = { date: todayUtc, count: state.aspDailyBackup.count + (backup?.count ?? 0) };
 
-  const messages = [];
-
   // --- Failure tracking ---
-  // Doar categoriile esuate conteaza pentru streak-ul de esecuri; daca toate au mers,
-  // resetam la 0. Trimitem alerta o singura data, exact cand streak-ul atinge pragul, ca sa
-  // nu spamam la fiecare rulare ulterioara cat timp problema persista. O rulare limitata de
-  // ASP nu e un esec de citire (nu spune nimic despre structura site-ului) -- streak-ul
-  // ramane neatins, iar utilizatorul primeste un mesaj dedicat, o singura data.
+  // Doar categoriile esuate conteaza pentru streak-ul de esecuri (afisat in /status); daca toate
+  // au mers, resetam la 0. O rulare limitata de ASP nu e un esec de citire -- streak-ul ramane neatins.
   // Categoriile citite sunt doar cele active din /setari, nu toate 8.
   const selectedCount = selectCategories(prefs).length;
   const allFailed = !rateLimit && selectedCount > 0 && errors.length === selectedCount;
-  if (rateLimit) {
-    messages.push(
-      buildRateLimitMessage({
-        until: rateLimit.until,
-        countToday: nextState.aspDaily.count + nextState.aspDailyBackup.count,
-        now,
-      }),
-    );
-  } else {
+  if (!rateLimit) {
     nextState.consecutiveFailures = allFailed ? state.consecutiveFailures + 1 : 0;
-    if (nextState.consecutiveFailures === FAILURE_THRESHOLD) {
-      messages.push(buildFailureMessage(errors));
-    }
-    // Principalul tocmai a fost limitat in aceasta rulare, dar rezerva a preluat -- o singura
-    // notificare (la rulari urmatoare principalul e deja blocat din start, deci tacem).
-    if (backup && !primaryBlockedAtStart && primary.blockedUntil) {
-      messages.push(buildBackupSwitchMessage({ until: primary.blockedUntil, countToday: nextState.aspDaily.count, now }));
-    }
   }
-  messages.push(...dataMessages);
 
   // null cand rularea a mers -- o limita expirata nu ramane agatata in state.
   nextState.rateLimitedUntil = primary.blockedUntil ? primary.blockedUntil.toISOString() : null;
@@ -179,9 +155,7 @@ async function runOwner(config, now, cache) {
   }
 
   for (const msg of messages) {
-    // Doar mesajele cu date (alerta/rezumat) primesc butonul de programare; fara markup
-    // explicit, sendTelegramMessage pastreaza tastatura implicita (ACUM_KEYBOARD).
-    await sendTelegramMessage(config.telegram, msg, dataMessages.includes(msg) ? BOOKING_KEYBOARD : undefined);
+    await sendTelegramMessage(config.telegram, msg, BOOKING_KEYBOARD);
   }
 
   await saveState(STATE_PATH, nextState);

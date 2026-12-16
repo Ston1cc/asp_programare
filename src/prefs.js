@@ -47,9 +47,14 @@ export function addDays(dateStr, n) {
   return d.toISOString().slice(0, 10);
 }
 
-/** Prima data rezervabila pentru o categorie dupa `lastExam`, sau null daca nu e setat. */
+/**
+ * Inceputul ferestrei pentru o categorie, sau null daca `lastExam` nu e setat. Cu "Pana la" setat,
+ * userul a ales explicit fereastra [ultimul examen, pana la], fara pauza de dupa examen (altfel
+ * 25 -- 28 dec ar iesi goala); doar cu "Ultimul examen", se aplica MIN_GAP_DAYS.
+ */
 export function minDateFor(category, prefs) {
-  return prefs.lastExam ? addDays(prefs.lastExam, MIN_GAP_DAYS[category.examType]) : null;
+  if (!prefs.lastExam) return null;
+  return prefs.before ? prefs.lastExam : addDays(prefs.lastExam, MIN_GAP_DAYS[category.examType]);
 }
 
 /** Are userul vreo fereastra de date setata ("Pana la" si/sau "Ultimul examen")? */
@@ -199,13 +204,16 @@ export function buildSettingsSummary() {
   return [
     `⚙️ *${escapeMarkdownV2('Setările tale')}*`,
     '',
-    escapeMarkdownV2('Apasă un buton ca să pornești/oprești. Doar ce e ✅ apare la /acum și în alertele automate. Filialele se aplică doar la practic. „Până la" limitează alertele la date până în ziua aleasă. Cu „Ultimul examen" setat, datele dinainte de prima dată rezervabilă (teoretic: 5 zile, practic: 10 zile după examen) sunt ascunse. Primești alertă doar când se deschide o zi mai devreme decât cea mai apropiată zi rezervabilă știută, niciodată pentru zile noi mai târzii.'),
+    escapeMarkdownV2('Apasă un buton ca să pornești/oprești. Doar ce e ✅ apare la /acum și în alertele automate. Filialele se aplică doar la practic. „Până la" limitează alertele la date până în ziua aleasă. Cu „Ultimul examen" + „Până la", primești alerte doar pentru date între cele două (ex: 25–28 dec). Doar cu „Ultimul examen", datele din primele 5 zile (teoretic) sau 10 zile (practic) după examen sunt ascunse. Primești alertă doar când se deschide o zi mai devreme decât cea mai apropiată zi rezervabilă știută, niciodată pentru zile noi mai târzii.'),
   ].join('\n');
 }
 
 /** Linie de context pentru /acum cand exista o tinta de data; '' altfel. */
 export function buildTargetNote(prefs) {
   const lines = [];
+  if (prefs.lastExam && prefs.before) {
+    return `🎯 ${escapeMarkdownV2(`Doar date între ${formatDateHuman(prefs.lastExam)} și ${formatDateHuman(prefs.before)}`)}`;
+  }
   if (prefs.lastExam) {
     const t = formatDateHuman(addDays(prefs.lastExam, MIN_GAP_DAYS.teoretic));
     const p = formatDateHuman(addDays(prefs.lastExam, MIN_GAP_DAYS.practic));
