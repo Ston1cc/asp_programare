@@ -1,5 +1,5 @@
 {
-  "lastRun": "2026-12-16T23:25:25.124Z",
+  "lastRun": "2026-12-17T00:40:48.004Z",
   "lastHeartbeatDate": "2026-12-16",
   "consecutiveFailures": 0,
   "earliest": {
@@ -78,12 +78,12 @@
   },
   "rateLimitedUntil": null,
   "aspDaily": {
-    "date": "2026-12-16",
-    "count": 320
+    "date": "2026-12-17",
+    "count": 6
   },
   "backupRateLimitedUntil": null,
   "aspDailyBackup": {
-    "date": "2026-12-16",
+    "date": "2026-12-17",
     "count": 0
   },
   "stats": {
@@ -198,5 +198,5 @@
       552
     ]
   },
-  "nextIntervalSeconds": 2075
+  "nextIntervalSeconds": 1224
 }
