@@ -1,5 +1,5 @@
 {
-  "lastRun": "2026-12-18T15:20:04.931Z",
+  "lastRun": "2026-12-18T16:33:35.360Z",
   "lastHeartbeatDate": "2026-12-16",
   "consecutiveFailures": 0,
   "earliest": {
@@ -13,11 +13,11 @@
     },
     "practic-obisnuit-salcamilor|2027-01-21": {
       "date": "2027-01-21",
-      "timeSlots": 9
+      "timeSlots": 8
     },
     "practic-obisnuit-salcamilor|2027-01-22": {
       "date": "2027-01-22",
-      "timeSlots": 9
+      "timeSlots": 8
     },
     "practic-obisnuit-salcamilor|2027-01-25": {
       "date": "2027-01-25",
@@ -63,7 +63,7 @@
   "rateLimitedUntil": null,
   "aspDaily": {
     "date": "2026-12-18",
-    "count": 220
+    "count": 238
   },
   "backupRateLimitedUntil": null,
   "aspDailyBackup": {
@@ -130,7 +130,7 @@
         16,
         14,
         25,
-        10,
+        11,
         3,
         9,
         8,
@@ -144,43 +144,43 @@
         28,
         27,
         18,
-        51,
+        52,
         4
       ],
-      "openings": 157,
-      "days": 200
+      "openings": 158,
+      "days": 201
     }
   },
   "schedule": {
     "active": true,
-    "samples": 157,
+    "samples": 158,
     "runsPerDay": 160,
     "intervals": [
-      1239,
-      1239,
-      1239,
+      1241,
+      1241,
+      1241,
       1617,
       1617,
       1617,
       1617,
-      1004,
-      1004,
-      432,
-      516,
-      432,
-      371,
-      307,
-      275,
-      307,
-      188,
-      399,
-      844,
-      432,
-      470,
-      516,
-      1004,
-      572
+      1007,
+      1007,
+      434,
+      518,
+      434,
+      373,
+      309,
+      277,
+      309,
+      189,
+      373,
+      847,
+      434,
+      472,
+      518,
+      1007,
+      574
     ]
   },
-  "nextIntervalSeconds": 399
+  "nextIntervalSeconds": 847
 }
