@@ -1,9 +1,9 @@
 {
-  "lastRun": "2026-12-18T17:37:59.700Z",
+  "lastRun": "2026-12-18T18:45:04.424Z",
   "lastHeartbeatDate": "2026-12-16",
   "consecutiveFailures": 0,
   "earliest": {
-    "practic-urgent-salcamilor": "2027-01-13",
+    "practic-urgent-salcamilor": "2026-12-21",
     "practic-obisnuit-salcamilor": "2027-01-20"
   },
   "slots": {
@@ -13,7 +13,7 @@
     },
     "practic-obisnuit-salcamilor|2027-01-21": {
       "date": "2027-01-21",
-      "timeSlots": 9
+      "timeSlots": 8
     },
     "practic-obisnuit-salcamilor|2027-01-22": {
       "date": "2027-01-22",
@@ -39,9 +39,13 @@
       "date": "2027-01-29",
       "timeSlots": null
     },
+    "practic-urgent-salcamilor|2026-12-21": {
+      "date": "2026-12-21",
+      "timeSlots": 1
+    },
     "practic-urgent-salcamilor|2027-01-13": {
       "date": "2027-01-13",
-      "timeSlots": 4
+      "timeSlots": 3
     },
     "practic-urgent-salcamilor|2027-01-14": {
       "date": "2027-01-14",
@@ -49,7 +53,11 @@
     },
     "practic-urgent-salcamilor|2027-01-15": {
       "date": "2027-01-15",
-      "timeSlots": 13
+      "timeSlots": 12
+    },
+    "practic-urgent-salcamilor|2027-01-18": {
+      "date": "2027-01-18",
+      "timeSlots": 2
     }
   },
   "initialized": {
@@ -57,13 +65,13 @@
     "practic-obisnuit-salcamilor": true
   },
   "horizon": {
-    "practic-urgent-salcamilor": "2027-01-15",
+    "practic-urgent-salcamilor": "2027-01-18",
     "practic-obisnuit-salcamilor": "2027-01-29"
   },
   "rateLimitedUntil": null,
   "aspDaily": {
     "date": "2026-12-18",
-    "count": 252
+    "count": 270
   },
   "backupRateLimitedUntil": null,
   "aspDailyBackup": {
@@ -133,7 +141,7 @@
         11,
         3,
         9,
-        8,
+        9,
         7,
         2,
         6
@@ -144,43 +152,43 @@
         28,
         27,
         18,
-        52,
+        53,
         4
       ],
-      "openings": 158,
-      "days": 201
+      "openings": 159,
+      "days": 202
     }
   },
   "schedule": {
     "active": true,
-    "samples": 158,
+    "samples": 159,
     "runsPerDay": 160,
     "intervals": [
-      1241,
-      1241,
-      1241,
+      1243,
+      1243,
+      1243,
       1617,
       1617,
       1617,
       1617,
-      1007,
-      1007,
-      434,
-      518,
-      434,
-      373,
-      309,
-      277,
-      309,
-      189,
-      373,
-      847,
-      434,
-      472,
-      518,
-      1007,
-      574
+      1009,
+      1009,
+      436,
+      520,
+      436,
+      375,
+      310,
+      278,
+      310,
+      190,
+      375,
+      850,
+      436,
+      436,
+      520,
+      1009,
+      576
     ]
   },
-  "nextIntervalSeconds": 434
+  "nextIntervalSeconds": 436
 }
