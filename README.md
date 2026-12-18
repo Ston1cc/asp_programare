@@ -22,8 +22,8 @@ când contează: **când poți programa mai devreme decât înainte**.
   Zilele noi care apar după ea nu generează mesaje.
 - **Niciun alt mesaj automat:** fără rezumat zilnic, fără mesaje de limită ASP sau de eroare.
 - **`/acum`:** verificare live în 1-2 secunde, la cerere.
-- **`/setari`:** alegi ce urmărești (teoretic/practic, obișnuit/urgent, filiale) și o fereastră de
-  date („Ultimul examen” 25 dec + „Până la” 28 dec = alerte doar pentru 25–28 dec).
+- **`/setari`:** alegi ce urmărești (teoretic/practic, obișnuit/urgent, filiale) și, opțional, o fereastră de
+  date („De la” 25 dec + „Până la” 28 dec = alerte doar pentru 25–28 dec).
 - **Mai mulți utilizatori:** alte persoane pot folosi botul pe propriile date, după aprobarea
   proprietarului, și primesc aceleași alerte automate (le pot opri cu `/notificari`).
 

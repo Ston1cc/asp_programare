@@ -59,3 +59,23 @@ test('doar ultimul examen: pauza de 10 zile la practic ramane', async () => {
   assert.deepEqual((await check({ known: ['2027-01-10'], fresh: ['2026-12-28', '2027-01-10'], prefs })).messages, []);
   assert.equal((await check({ known: ['2027-01-10'], fresh: ['2027-01-04', '2027-01-10'], prefs })).messages.length, 1);
 });
+
+test('„De la" + „Până la": alerta doar in interval', async () => {
+  const prefs = { ...DEFAULT_PREFS, from: '2026-12-25', before: '2026-12-28' };
+  for (const [date, expected] of [['2026-12-24', 0], ['2026-12-25', 1], ['2026-12-28', 1], ['2026-12-29', 0]]) {
+    const { messages } = await check({ known: ['2027-01-10'], fresh: [date, '2027-01-10'], prefs });
+    assert.equal(messages.length, expected, date);
+  }
+});
+
+test('doar „De la": zilele dinainte sunt ignorate', async () => {
+  const prefs = { ...DEFAULT_PREFS, from: '2027-01-04' };
+  assert.deepEqual((await check({ known: ['2027-01-10'], fresh: ['2026-12-28', '2027-01-10'], prefs })).messages, []);
+  assert.equal((await check({ known: ['2027-01-10'], fresh: ['2027-01-05', '2027-01-10'], prefs })).messages.length, 1);
+});
+
+test('„De la" mai tarziu decat pauza dupa examen: castiga „De la"', async () => {
+  const prefs = { ...DEFAULT_PREFS, lastExam: '2026-12-25', from: '2027-01-08' };
+  const { messages } = await check({ known: ['2027-01-10'], fresh: ['2027-01-05', '2027-01-10'], prefs });
+  assert.deepEqual(messages, []);
+});

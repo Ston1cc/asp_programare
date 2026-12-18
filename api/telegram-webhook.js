@@ -31,6 +31,7 @@ import {
 import { escapeMarkdownV2, buildAspBlockedMessage } from '../src/format.js';
 import {
   SETTINGS_COMMAND,
+  PREF_FROM_PROMPT,
   PREF_BEFORE_PROMPT,
   PREF_LAST_EXAM_PROMPT,
   normalizePrefs,
@@ -284,10 +285,19 @@ async function sendSettings(botToken, chatId, errorKeyboard) {
 }
 
 // Pasii `pending` care citesc o data din /setari -> campul din prefs pe care il seteaza.
-const PREF_DATE_STEPS = { prefBefore: 'before', prefLastExam: 'lastExam' };
+const PREF_DATE_STEPS = { prefFrom: 'from', prefBefore: 'before', prefLastExam: 'lastExam' };
+
+// Butonul din /setari (`pref:<cale>`) -> pasul `pending` si intrebarea trimisa.
+const PREF_DATE_BUTTONS = {
+  from: { step: 'prefFrom', prompt: PREF_FROM_PROMPT },
+  before: { step: 'prefBefore', prompt: PREF_BEFORE_PROMPT },
+  lastexam: { step: 'prefLastExam', prompt: PREF_LAST_EXAM_PROMPT },
+};
+
+const PREF_DATE_NAMES = { from: 'Data „De la"', before: 'Data „Până la"', lastExam: 'Data ultimului examen' };
 
 /**
- * Raspunsul la promptul "Pana la" / "Ultimul examen" (`pending.step` din PREF_DATE_STEPS).
+ * Raspunsul la promptul "De la" / "Pana la" / "Ultimul examen" (`pending.step` din PREF_DATE_STEPS).
  * Intoarce true daca mesajul a fost tratat aici; false daca era o comanda (`/...`) -- atunci
  * cererea se anuleaza si apelantul continua sa proceseze comanda normal, in loc s-o valideze
  * ca pe o data.
@@ -309,9 +319,20 @@ async function handlePrefDate(botToken, chatId, step, rawText, keyboard) {
     return true;
   }
   const prefs = normalizePrefs(await getPrefs(chatId));
-  await setPrefs(chatId, { ...prefs, [field]: result.date });
+  const next = { ...prefs, [field]: result.date };
+  // Un interval inversat n-ar da niciodata alerte -- il refuzam; `pending` ramane, userul rescrie.
+  if (next.from && next.before && next.from > next.before) {
+    await replyTo(
+      botToken,
+      chatId,
+      `❌ ${escapeMarkdownV2('„De la" nu poate fi după „Până la". Scrie altă dată, ori 0 ca să o ștergi.')}`,
+      keyboard,
+    );
+    return true;
+  }
+  await setPrefs(chatId, next);
   await clearPendingRegistration(chatId);
-  const done = field === 'before' ? 'Ținta' : 'Data ultimului examen';
+  const done = PREF_DATE_NAMES[field];
   await replyTo(
     botToken,
     chatId,
@@ -822,13 +843,14 @@ async function handlePrefCallback(cfg, cq, path) {
     return;
   }
 
-  if (path === 'before' || path === 'lastexam') {
-    await setPendingRegistration(fromId, { step: path === 'before' ? 'prefBefore' : 'prefLastExam' });
+  if (Object.hasOwn(PREF_DATE_BUTTONS, path)) {
+    const { step, prompt } = PREF_DATE_BUTTONS[path];
+    await setPendingRegistration(fromId, { step });
     await answerCallbackQuery(botToken, cq.id, '');
     await replyTo(
       botToken,
       fromId,
-      path === 'before' ? PREF_BEFORE_PROMPT : PREF_LAST_EXAM_PROMPT,
+      prompt,
       isOwner ? ACUM_KEYBOARD : await guestKeyboardFor(fromId),
     );
     return;

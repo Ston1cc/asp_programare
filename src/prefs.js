@@ -16,6 +16,9 @@ export const SETTINGS_COMMAND = '/setari';
 // dar aceeasi cheie `pending:<chatId>`.
 export const PREF_BEFORE_PROMPT = `📅 ${escapeMarkdownV2('Scrie o dată țintă (DD.MM.YYYY), sau 0 ca să o ștergi.')}`;
 
+// La fel, pentru "De la": `pending: { step: 'prefFrom' }`.
+export const PREF_FROM_PROMPT = `📅 ${escapeMarkdownV2('Scrie de la ce dată vrei alerte (DD.MM.YYYY), sau 0 ca să o ștergi.')}`;
+
 // La fel, pentru "Ultimul examen": `pending: { step: 'prefLastExam' }`.
 export const PREF_LAST_EXAM_PROMPT = `🗓 ${escapeMarkdownV2('Scrie data ultimului examen susținut (DD.MM.YYYY), sau 0 ca să o ștergi.')}`;
 
@@ -31,7 +34,8 @@ export const DEFAULT_PREFS = {
   urgent: true,
   locations: { radautanu: true, ieasilor: true, salcamilor: true },
   gearbox: 'mecanica', // 'mecanica' | 'automata' -- doar pentru practic, una singura
-  before: null, // "YYYY-MM-DD" sau null
+  from: null, // "YYYY-MM-DD" sau null -- inceputul ferestrei dorite (optional)
+  before: null, // "YYYY-MM-DD" sau null -- sfarsitul ferestrei dorite (optional)
   lastExam: null, // "YYYY-MM-DD" sau null -- data ultimului examen; vezi MIN_GAP_DAYS
 };
 
@@ -51,18 +55,21 @@ export function addDays(dateStr, n) {
 }
 
 /**
- * Inceputul ferestrei pentru o categorie, sau null daca `lastExam` nu e setat. Cu "Pana la" setat,
- * userul a ales explicit fereastra [ultimul examen, pana la], fara pauza de dupa examen (altfel
- * 25 -- 28 dec ar iesi goala); doar cu "Ultimul examen", se aplica MIN_GAP_DAYS.
+ * Inceputul ferestrei pentru o categorie, sau null daca nici "De la", nici "Ultimul examen" nu sunt
+ * setate. Cu "Pana la" setat, userul a ales explicit fereastra, deci dupa examen nu se adauga pauza
+ * (altfel 25 -- 28 dec ar iesi goala); doar cu "Ultimul examen", se aplica MIN_GAP_DAYS. Cand sunt
+ * setate ambele, castiga data mai tarzie.
  */
 export function minDateFor(category, prefs) {
-  if (!prefs.lastExam) return null;
-  return prefs.before ? prefs.lastExam : addDays(prefs.lastExam, MIN_GAP_DAYS[category.examType]);
+  let min = null;
+  if (prefs.lastExam) min = prefs.before ? prefs.lastExam : addDays(prefs.lastExam, MIN_GAP_DAYS[category.examType]);
+  if (prefs.from && (!min || prefs.from > min)) min = prefs.from;
+  return min;
 }
 
-/** Are userul vreo fereastra de date setata ("Pana la" si/sau "Ultimul examen")? */
+/** Are userul vreo fereastra de date setata ("De la", "Pana la" si/sau "Ultimul examen")? */
 export function hasDateWindow(prefs) {
-  return Boolean(prefs.before || prefs.lastExam);
+  return Boolean(prefs.from || prefs.before || prefs.lastExam);
 }
 
 /** Completeaza un record posibil partial/vechi/corupt cu valorile implicite -- niciodata nu arunca. */
@@ -77,6 +84,7 @@ export function normalizePrefs(raw) {
     urgent: bool(r.urgent, DEFAULT_PREFS.urgent),
     locations: Object.fromEntries(LOCATION_KEYS.map((k) => [k, bool(rLoc[k], DEFAULT_PREFS.locations[k])])),
     gearbox: GEARBOXES.has(r.gearbox) ? r.gearbox : DEFAULT_PREFS.gearbox,
+    from: isoDateOrNull(r.from),
     before: isoDateOrNull(r.before),
     lastExam: isoDateOrNull(r.lastExam),
   };
@@ -150,7 +158,7 @@ export function togglePref(prefs, path) {
 }
 
 /**
- * Raspunsul la promptul "Pana la" / "Ultimul examen": "0"/"sterge" sterge valoarea, altfel
+ * Raspunsul la promptul "De la" / "Pana la" / "Ultimul examen": "0"/"sterge" sterge valoarea, altfel
  * DD.MM.YYYY sau YYYY-MM-DD. Intoarce { ok, date } (date = "YYYY-MM-DD" sau null).
  */
 export function parsePrefDateInput(text) {
@@ -200,6 +208,12 @@ export function buildSettingsKeyboard(prefs) {
       ],
       [
         {
+          text: prefs.from ? `📅 De la: ${formatDateHuman(prefs.from)}` : '📅 De la: oricând',
+          callback_data: 'pref:from',
+        },
+      ],
+      [
+        {
           text: prefs.before ? `📅 Până la: ${formatDateHuman(prefs.before)}` : '📅 Până la: oricând',
           callback_data: 'pref:before',
         },
@@ -218,22 +232,25 @@ export function buildSettingsSummary() {
   return [
     `⚙️ *${escapeMarkdownV2('Setările tale')}*`,
     '',
-    escapeMarkdownV2('Apasă un buton ca să pornești/oprești. Doar ce e ✅ apare la /acum și în alertele automate. Cutia de viteze (mecanică sau automată) și filialele se aplică doar la practic. „Până la" limitează alertele la date până în ziua aleasă. Cu „Ultimul examen" + „Până la", primești alerte doar pentru date între cele două (ex: 25–28 dec). Doar cu „Ultimul examen", datele din primele 5 zile (teoretic) sau 10 zile (practic) după examen sunt ascunse. Primești alertă doar când se deschide o zi mai devreme decât cea mai apropiată zi rezervabilă știută, niciodată pentru zile noi mai târzii.'),
+    escapeMarkdownV2('Apasă un buton ca să pornești/oprești. Doar ce e ✅ apare la /acum și în alertele automate. Cutia de viteze (mecanică sau automată) și filialele se aplică doar la practic. „De la" și „Până la" (opționale) aleg intervalul de zile pentru care primești alerte; poți seta doar una dintre ele. Cu „Ultimul examen" + „Până la", primești alerte doar pentru date între cele două (ex: 25–28 dec). Doar cu „Ultimul examen", datele din primele 5 zile (teoretic) sau 10 zile (practic) după examen sunt ascunse. Primești alertă doar când se deschide o zi mai devreme decât cea mai apropiată zi rezervabilă știută, niciodată pentru zile noi mai târzii.'),
   ].join('\n');
 }
 
-/** Linie de context pentru /acum cand exista o tinta de data; '' altfel. */
+/** Linie de context pentru /acum cand exista o fereastra de date; '' altfel. */
 export function buildTargetNote(prefs) {
+  const { from, before, lastExam } = prefs;
+  const start = [from, lastExam].filter(Boolean).sort().at(-1) ?? null;
+  if (before && start) {
+    return `🎯 ${escapeMarkdownV2(`Doar date între ${formatDateHuman(start)} și ${formatDateHuman(before)}`)}`;
+  }
   const lines = [];
-  if (prefs.lastExam && prefs.before) {
-    return `🎯 ${escapeMarkdownV2(`Doar date între ${formatDateHuman(prefs.lastExam)} și ${formatDateHuman(prefs.before)}`)}`;
+  if (lastExam) {
+    const t = formatDateHuman(addDays(lastExam, MIN_GAP_DAYS.teoretic));
+    const p = formatDateHuman(addDays(lastExam, MIN_GAP_DAYS.practic));
+    lines.push(`🗓 ${escapeMarkdownV2(`După examenul din ${formatDateHuman(lastExam)}: teoretic de la ${t}, practic de la ${p}`)}`);
   }
-  if (prefs.lastExam) {
-    const t = formatDateHuman(addDays(prefs.lastExam, MIN_GAP_DAYS.teoretic));
-    const p = formatDateHuman(addDays(prefs.lastExam, MIN_GAP_DAYS.practic));
-    lines.push(`🗓 ${escapeMarkdownV2(`După examenul din ${formatDateHuman(prefs.lastExam)}: teoretic de la ${t}, practic de la ${p}`)}`);
-  }
-  if (prefs.before) lines.push(`🎯 ${escapeMarkdownV2(`Doar date până la ${formatDateHuman(prefs.before)}`)}`);
+  if (from) lines.push(`🎯 ${escapeMarkdownV2(`Doar date de la ${formatDateHuman(from)}`)}`);
+  if (before) lines.push(`🎯 ${escapeMarkdownV2(`Doar date până la ${formatDateHuman(before)}`)}`);
   return lines.join('\n');
 }
 

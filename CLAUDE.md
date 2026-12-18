@@ -30,6 +30,8 @@ heartbeat, summary or those notices (the builders in `format.js` remain, unused)
 access requests and the guest consent prompt are unaffected. Date window: with both `lastExam` and
 `before` set, alerts cover `[lastExam, before]` inclusive with no retake gap; `MIN_GAP_DAYS` applies
 only when `before` is unset.
+Optional `from` („De la", added 18.12.2026) is an explicit lower bound: effective start = the later of
+`from` and the `lastExam` start; `from > before` is refused on input.
 
 ## Architecture
 
