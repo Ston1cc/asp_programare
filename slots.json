@@ -1,44 +1,11 @@
 {
-  "lastRun": "2026-12-19T05:27:08.403Z",
+  "lastRun": "2026-12-19T06:32:25.203Z",
   "lastHeartbeatDate": "2026-12-16",
   "consecutiveFailures": 0,
   "earliest": {
-    "practic-urgent-salcamilor": "2027-01-13",
-    "practic-obisnuit-salcamilor": "2027-01-20"
+    "practic-urgent-salcamilor": "2027-01-13"
   },
   "slots": {
-    "practic-obisnuit-salcamilor|2027-01-20": {
-      "date": "2027-01-20",
-      "timeSlots": 1
-    },
-    "practic-obisnuit-salcamilor|2027-01-21": {
-      "date": "2027-01-21",
-      "timeSlots": 7
-    },
-    "practic-obisnuit-salcamilor|2027-01-22": {
-      "date": "2027-01-22",
-      "timeSlots": 8
-    },
-    "practic-obisnuit-salcamilor|2027-01-25": {
-      "date": "2027-01-25",
-      "timeSlots": 12
-    },
-    "practic-obisnuit-salcamilor|2027-01-26": {
-      "date": "2027-01-26",
-      "timeSlots": 13
-    },
-    "practic-obisnuit-salcamilor|2027-01-27": {
-      "date": "2027-01-27",
-      "timeSlots": 13
-    },
-    "practic-obisnuit-salcamilor|2027-01-28": {
-      "date": "2027-01-28",
-      "timeSlots": 12
-    },
-    "practic-obisnuit-salcamilor|2027-01-29": {
-      "date": "2027-01-29",
-      "timeSlots": null
-    },
     "practic-urgent-salcamilor|2027-01-13": {
       "date": "2027-01-13",
       "timeSlots": 1
@@ -57,17 +24,15 @@
     }
   },
   "initialized": {
-    "practic-urgent-salcamilor": true,
-    "practic-obisnuit-salcamilor": true
+    "practic-urgent-salcamilor": true
   },
   "horizon": {
-    "practic-urgent-salcamilor": "2027-01-18",
-    "practic-obisnuit-salcamilor": "2027-01-29"
+    "practic-urgent-salcamilor": "2027-01-18"
   },
   "rateLimitedUntil": null,
   "aspDaily": {
     "date": "2026-12-19",
-    "count": 28
+    "count": 35
   },
   "backupRateLimitedUntil": null,
   "aspDailyBackup": {
@@ -158,33 +123,33 @@
   "schedule": {
     "active": true,
     "samples": 161,
-    "runsPerDay": 160,
+    "runsPerDay": 320,
     "intervals": [
-      1246,
-      1246,
-      1246,
-      1617,
-      1617,
-      1617,
-      1617,
-      1014,
-      1014,
-      440,
-      525,
-      440,
-      379,
-      313,
-      281,
-      313,
-      192,
-      379,
-      855,
-      440,
-      407,
-      525,
-      1014,
-      525
+      537,
+      537,
+      537,
+      697,
+      697,
+      697,
+      697,
+      437,
+      437,
+      190,
+      226,
+      190,
+      180,
+      180,
+      180,
+      180,
+      180,
+      180,
+      368,
+      190,
+      180,
+      226,
+      437,
+      226
     ]
   },
-  "nextIntervalSeconds": 1014
+  "nextIntervalSeconds": 437
 }
