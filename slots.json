@@ -1,7 +1,7 @@
 {
-  "lastRun": "2026-12-20T03:08:28.080Z",
+  "lastRun": "2026-12-20T04:06:08.235Z",
   "lastHeartbeatDate": "2026-12-16",
-  "consecutiveFailures": 99,
+  "consecutiveFailures": 104,
   "earliest": {
     "practic-urgent-salcamilor": "2027-01-14"
   },
@@ -28,7 +28,7 @@
   "rateLimitedUntil": null,
   "aspDaily": {
     "date": "2026-12-20",
-    "count": 18
+    "count": 23
   },
   "backupRateLimitedUntil": null,
   "aspDailyBackup": {
