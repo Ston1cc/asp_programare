@@ -1,5 +1,5 @@
 {
-  "lastRun": "2026-12-21T14:58:10.932Z",
+  "lastRun": "2026-12-21T16:01:10.290Z",
   "lastHeartbeatDate": "2026-12-16",
   "consecutiveFailures": 0,
   "earliest": {
@@ -8,19 +8,15 @@
   "slots": {
     "practic-urgent-salcamilor|2026-12-22": {
       "date": "2026-12-22",
-      "timeSlots": 6
-    },
-    "practic-urgent-salcamilor|2027-01-11": {
-      "date": "2027-01-11",
-      "timeSlots": 1
+      "timeSlots": 3
     },
     "practic-urgent-salcamilor|2027-01-13": {
       "date": "2027-01-13",
-      "timeSlots": 1
+      "timeSlots": 2
     },
     "practic-urgent-salcamilor|2027-01-14": {
       "date": "2027-01-14",
-      "timeSlots": 6
+      "timeSlots": 5
     },
     "practic-urgent-salcamilor|2027-01-15": {
       "date": "2027-01-15",
@@ -36,7 +32,7 @@
     },
     "practic-urgent-salcamilor|2027-01-20": {
       "date": "2027-01-20",
-      "timeSlots": null
+      "timeSlots": 13
     }
   },
   "initialized": {
@@ -53,7 +49,7 @@
   "backupRateLimitedUntil": null,
   "aspDailyBackup": {
     "date": "2026-12-21",
-    "count": 11
+    "count": 32
   },
   "stats": {
     "since": "2026-11-21T18:07:04.690Z",
@@ -115,7 +111,7 @@
         16,
         17,
         28,
-        12,
+        13,
         3,
         9,
         10,
@@ -125,31 +121,31 @@
       ],
       "dow": [
         5,
-        31,
+        32,
         28,
         27,
         18,
         55,
         6
       ],
-      "openings": 170,
-      "days": 216
+      "openings": 171,
+      "days": 217
     }
   },
   "schedule": {
     "active": true,
-    "samples": 170,
+    "samples": 171,
     "runsPerDay": 320,
     "intervals": [
-      538,
-      538,
-      538,
-      689,
-      689,
-      689,
-      689,
-      441,
-      441,
+      537,
+      537,
+      537,
+      687,
+      687,
+      687,
+      687,
+      440,
+      440,
       195,
       232,
       195,
@@ -163,9 +159,9 @@
       195,
       181,
       195,
-      441,
+      440,
       232
     ]
   },
-  "nextIntervalSeconds": 180
+  "nextIntervalSeconds": 373
 }
