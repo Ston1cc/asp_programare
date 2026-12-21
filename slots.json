@@ -1,15 +1,11 @@
 {
-  "lastRun": "2026-12-21T17:09:04.475Z",
+  "lastRun": "2026-12-21T18:10:43.481Z",
   "lastHeartbeatDate": "2026-12-16",
   "consecutiveFailures": 0,
   "earliest": {
-    "practic-urgent-salcamilor": "2026-12-22"
+    "practic-urgent-salcamilor": "2027-01-13"
   },
   "slots": {
-    "practic-urgent-salcamilor|2026-12-22": {
-      "date": "2026-12-22",
-      "timeSlots": 1
-    },
     "practic-urgent-salcamilor|2027-01-13": {
       "date": "2027-01-13",
       "timeSlots": 2
@@ -33,13 +29,17 @@
     "practic-urgent-salcamilor|2027-01-20": {
       "date": "2027-01-20",
       "timeSlots": 13
+    },
+    "practic-urgent-salcamilor|2027-01-21": {
+      "date": "2027-01-21",
+      "timeSlots": 1
     }
   },
   "initialized": {
     "practic-urgent-salcamilor": true
   },
   "horizon": {
-    "practic-urgent-salcamilor": "2027-01-20"
+    "practic-urgent-salcamilor": "2027-01-21"
   },
   "rateLimitedUntil": "2026-12-21T23:59:59.337Z",
   "aspDaily": {
@@ -49,7 +49,7 @@
   "backupRateLimitedUntil": null,
   "aspDailyBackup": {
     "date": "2026-12-21",
-    "count": 45
+    "count": 64
   },
   "stats": {
     "since": "2026-11-21T18:07:04.690Z",
@@ -163,5 +163,5 @@
       234
     ]
   },
-  "nextIntervalSeconds": 197
+  "nextIntervalSeconds": 182
 }
