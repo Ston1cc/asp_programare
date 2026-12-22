@@ -46,19 +46,39 @@ export const REGISTER_KEYBOARD = {
 // date (nu si mesajelor de limita/eroare, unde n-ar ajuta). Tastatura persistenta de mai sus
 // ramane in chat: un reply_markup inline pe un mesaj nu o inlocuieste.
 export const BOOKING_KEYBOARD = {
-  inline_keyboard: [[{ text: '🗓 Programează-te pe ASP', url: ASP_BOOKING_URL }]],
+  inline_keyboard: [
+    [{ text: '🗓 Programează-te pe ASP', url: ASP_BOOKING_URL }],
+    [{ text: '✅ Am programat', callback_data: 'booked' }],
+  ],
 };
 
-/** Apel generic la Telegram Bot API -- restul functiilor din fisier sunt construite pe el. */
-export async function callTelegram(botToken, method, payload) {
+// Fara timeout, un singur apel agatat tinea pe loc bucla din CI sau toata rularea invitatilor.
+const TELEGRAM_TIMEOUT_MS = 10_000;
+const MAX_RETRY_AFTER_SECONDS = 5; // peste atat nu asteptam: webhook-ul are 30s in total
+
+/**
+ * Apel generic la Telegram Bot API -- restul functiilor din fisier sunt construite pe el.
+ * O singura reincercare, doar cand Telegram a raspuns 429/5xx (mesajul sigur n-a plecat); la timeout
+ * nu stim, deci nu reincercam aici. Eroarea are `status` (HTTP), ca apelantul sa deosebeasca un
+ * refuz definitiv (403 = a blocat botul) de o pana trecatoare.
+ */
+export async function callTelegram(botToken, method, payload, retries = 1) {
   const res = await fetch(`https://api.telegram.org/bot${botToken}/${method}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(TELEGRAM_TIMEOUT_MS),
   });
   if (!res.ok) {
     const body = await res.text();
-    throw new Error(`Telegram ${method} a esuat: HTTP ${res.status} — ${body}`);
+    const waitSeconds = res.status === 429 ? Number(body.match(/"retry_after":\s*(\d+)/)?.[1] ?? 1) : 1;
+    if (retries > 0 && (res.status === 429 || res.status >= 500) && waitSeconds <= MAX_RETRY_AFTER_SECONDS) {
+      await new Promise((resolve) => setTimeout(resolve, waitSeconds * 1000));
+      return callTelegram(botToken, method, payload, retries - 1);
+    }
+    const err = new Error(`Telegram ${method} a esuat: HTTP ${res.status} — ${body}`);
+    err.status = res.status;
+    throw err;
   }
   const data = await res.json();
   if (!data.ok) {
@@ -83,9 +103,17 @@ export async function sendTelegramMessage({ botToken, chatId }, text, replyMarku
   return last;
 }
 
-/** Confirma apasarea unui buton inline (altfel Telegram arata "loading" pe buton pana la timeout). */
+/**
+ * Confirma apasarea unui buton inline (altfel Telegram arata "loading" pe buton pana la timeout).
+ * Best-effort: e doar cosmetic, iar Telegram raspunde 400 "query is too old" daca update-ul a ajuns
+ * tarziu -- fara catch, aprobarea se salva dar solicitantul nu mai era anuntat.
+ */
 export async function answerCallbackQuery(botToken, callbackQueryId, text) {
-  await callTelegram(botToken, 'answerCallbackQuery', { callback_query_id: callbackQueryId, text });
+  try {
+    await callTelegram(botToken, 'answerCallbackQuery', { callback_query_id: callbackQueryId, text });
+  } catch (err) {
+    console.error('Eroare la answerCallbackQuery:', err.message);
+  }
 }
 
 /**

@@ -44,25 +44,33 @@ function parseRetryAfter(header, now = Date.now()) {
  * api/telegram-webhook.js). Fiecare incercare are timeout propriu (AbortSignal) -- fara
  * el, un fetch agatat ar bloca requestul pana la limita platformei, nu doar pana la
  * timeout-ul nostru.
+ * `deadline` (ms epoch, optional) = limita pentru TOT lantul de apeluri, cu tot cu reincercari: dupa
+ * ea nu mai pleaca nicio cerere. Folosit unde functia Vercel ar fi altfel oprita la jumatate.
  */
 async function fetchWithRetry(url, options, label, fetchOptions = {}) {
-  const { retryDelays = DEFAULT_RETRY_DELAYS_MS, timeoutMs = DEFAULT_TIMEOUT_MS } = fetchOptions;
+  const { retryDelays = DEFAULT_RETRY_DELAYS_MS, timeoutMs = DEFAULT_TIMEOUT_MS, deadline = Infinity } = fetchOptions;
   let lastError;
   for (let attempt = 0; attempt <= retryDelays.length; attempt++) {
+    const left = deadline - Date.now();
+    if (left <= 0) throw new Error(`${label}: timpul alocat a expirat${lastError ? ` (${lastError.message})` : ''}`);
     try {
-      const res = await fetch(url, { ...options, signal: AbortSignal.timeout(timeoutMs) });
+      const res = await fetch(url, { ...options, signal: AbortSignal.timeout(Math.min(timeoutMs, left)) });
       if (res.status === 429) {
         throw new RateLimitError(label, parseRetryAfter(res.headers.get('retry-after')));
       }
       if (!res.ok) {
-        throw new Error(`${label}: HTTP ${res.status} la ${url}`);
+        const err = new Error(`${label}: HTTP ${res.status} la ${url}`);
+        // 4xx = cererea in sine e refuzata (ex. date gresite): repetata, ar da acelasi raspuns si ar
+        // consuma degeaba din cota zilnica a IDNP-ului.
+        err.permanent = res.status >= 400 && res.status < 500 && res.status !== 408;
+        throw err;
       }
       return res;
     } catch (err) {
-      if (err instanceof RateLimitError) throw err;
+      if (err instanceof RateLimitError || err.permanent) throw err;
       lastError = err;
       if (attempt < retryDelays.length) {
-        await sleep(retryDelays[attempt]);
+        await sleep(Math.max(0, Math.min(retryDelays[attempt], deadline - Date.now())));
       }
     }
   }
@@ -142,6 +150,9 @@ async function getDates({ serviceId, locationId, person, fetchOptions }) {
     throw new Error('qmatic/dates: raspuns neasteptat (nu e array) -- tratat ca esec, nu ca "zero locuri"');
   }
   // Fiecare element: { date: "YYYY-MM-DD", timeSlots: number|null, dateAsDateTime }
+  if (dates.some((d) => !/^\d{4}-\d{2}-\d{2}$/.test(d?.date))) {
+    throw new Error('qmatic/dates: raspuns neasteptat (zi fara data YYYY-MM-DD)');
+  }
   return dates.map((d) => ({ date: d.date, timeSlots: d.timeSlots ?? null }));
 }
 

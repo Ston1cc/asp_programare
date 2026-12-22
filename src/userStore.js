@@ -26,7 +26,7 @@
 // (in clar, dinainte de aceasta schimbare) e tratat ca inexistent, nu ca eroare.
 
 import { createClient } from 'redis';
-import { randomBytes, createCipheriv, createDecipheriv, createHash } from 'node:crypto';
+import { randomBytes, createCipheriv, createDecipheriv, createHmac } from 'node:crypto';
 import { isPaywallEnabled } from './payment.js';
 
 const PERSON_TTL_SECONDS = 60 * 60 * 24 * 90;
@@ -44,8 +44,15 @@ const RATE_LIMIT_GLOBAL_WINDOW_SECONDS = 60;
 const RATE_LIMIT_GLOBAL_MAX = 10;
 
 let clientPromise = null;
+let connectedClient = null;
 
 function getClient() {
+  // Dupa ce reconnectStrategy renunta, clientul ramane inchis definitiv: fara asta, o pana Redis de o
+  // secunda facea ca instanta calda sa raspunda "indisponibil" pana era oprita de Vercel.
+  if (connectedClient?.isOpen === false) {
+    connectedClient = null;
+    clientPromise = null;
+  }
   if (!clientPromise) {
     const url = process.env.REDIS_URL;
     if (!url) {
@@ -66,7 +73,10 @@ function getClient() {
     });
     client.on('error', (err) => console.error('Redis error:', err.message));
     clientPromise = client.connect().then(
-      () => client,
+      () => {
+        connectedClient = client;
+        return client;
+      },
       (err) => {
         clientPromise = null;
         throw err;
@@ -191,6 +201,18 @@ export async function setAccessStatus(chatId, status) {
   await setJSON(`access:${chatId}`, { ...existing, status }, ttl);
 }
 
+/**
+ * Numele si username-ul din cererea de acces. `null` = le sterge (la /sterge: avizul promite ca datele
+ * dispar), pastrand statusul si TTL-ul -- accesul aprobat/platit nu se pierde.
+ */
+export async function setAccessIdentity(chatId, identity) {
+  const existing = await getAccess(chatId);
+  if (!existing) return;
+  const { name, username, ...rest } = existing;
+  const client = await getClient();
+  await client.set(`access:${chatId}`, encrypt({ ...rest, ...identity }), { KEEPTTL: true, XX: true });
+}
+
 // --- Acord de confidentialitate (src/consent.js) -------------------------------------
 // `consent:<chatId>` = { version, at } -- fara date personale, necriptat, fara TTL (dovada
 // acordului; sters la /sterge si /revoca = retragerea acordului).
@@ -270,12 +292,12 @@ export async function tryAcquireRateLimit(chatId, windowSeconds = RATE_LIMIT_CHA
 // --- Limita zilnica ASP (HTTP 429) per IDNP -------------------------------------------
 //
 // ASP limiteaza cererile `dates` per IDNP, zilnic (verificat live 24.09.2026). Cheia e
-// hash-ul IDNP-ului, NU IDNP-ul in clar -- cheile Redis nu sunt criptate, iar IDNP-ul e
-// date personale. Valoarea (un timestamp ISO public) nu e sensibila. TTL = pana la
+// HMAC-ul IDNP-ului cu USER_DATA_KEY, NU IDNP-ul in clar si nici un hash simplu -- cheile Redis nu sunt
+// criptate, iar cele 13 cifre (cu structura fixa) se ghicesc prin forta bruta dintr-un SHA-256 fara cheie. Valoarea (un timestamp ISO public) nu e sensibila. TTL = pana la
 // `until`, deci limita expira singura din Redis, fara curatare.
 
 function aspBlockKey(idnp) {
-  return `asp:blocked:${createHash('sha256').update(String(idnp)).digest('hex')}`;
+  return `asp:blocked:${createHmac('sha256', getEncryptionKey()).update(String(idnp)).digest('hex')}`;
 }
 
 /** Date-ul pana cand ASP a limitat acest IDNP, sau null daca nu e (sau a expirat) limitat. */

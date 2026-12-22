@@ -20,8 +20,10 @@ import {
   intervalFor,
   recordOpenings,
 } from './stats.js';
+import { trackHealth } from './health.js';
 
-const STATE_PATH = fileURLToPath(new URL('../state/slots.json', import.meta.url));
+// ASP_STATE_PATH: doar pentru teste, ca sa nu atinga state-ul real.
+const STATE_PATH = process.env.ASP_STATE_PATH || fileURLToPath(new URL('../state/slots.json', import.meta.url));
 
 /**
  * Setarile (/setari) ale proprietarului stau in Redis, accesibil doar de pe Vercel -- le cerem
@@ -32,18 +34,23 @@ const STATE_PATH = fileURLToPath(new URL('../state/slots.json', import.meta.url)
 async function loadOwnerPrefs() {
   const secret = process.env.NOTIFY_SECRET;
   if (!secret) return DEFAULT_PREFS;
-  try {
-    const res = await fetch(`${VERCEL_BASE_URL}/api/owner-prefs`, {
-      headers: { authorization: `Bearer ${secret}` },
-      signal: AbortSignal.timeout(5000),
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const { prefs } = await res.json();
-    console.log('prefs proprietar: incarcate.');
-    return normalizePrefs(prefs);
-  } catch (err) {
-    console.error(`prefs proprietar: nu am putut sa le incarc (${err.message}) -- folosesc implicitele.`);
-    return DEFAULT_PREFS;
+  // Doua incercari: implicitele inseamna 8 categorii (cota) si, dupa ele, o cadenta de ~72 min, deci
+  // un simplu cold start pe Vercel nu trebuie sa ajunga acolo.
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const res = await fetch(`${VERCEL_BASE_URL}/api/owner-prefs`, {
+        headers: { authorization: `Bearer ${secret}` },
+        signal: AbortSignal.timeout(10_000),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const { prefs } = await res.json();
+      console.log('prefs proprietar: incarcate.');
+      return normalizePrefs(prefs);
+    } catch (err) {
+      if (attempt < 2) continue;
+      console.error(`prefs proprietar: nu am putut sa le incarc (${err.message}) -- folosesc implicitele.`);
+      return DEFAULT_PREFS;
+    }
   }
 }
 
@@ -108,11 +115,15 @@ async function runOwner(config, now, cache) {
   // Doar categoriile esuate conteaza pentru streak-ul de esecuri (afisat in /status); daca toate
   // au mers, resetam la 0. O rulare limitata de ASP nu e un esec de citire -- streak-ul ramane neatins.
   // Categoriile citite sunt doar cele active din /setari, nu toate 8.
-  const selectedCount = selectCategories(prefs).length;
+  const selectedCount = prefs.paused ? 0 : selectCategories(prefs).length;
+  // In pauza bucla bate in continuare ca pentru o categorie: ea verifica si invitatii.
+  const cadenceCount = prefs.paused ? 1 : selectedCount;
   const allFailed = !rateLimit && selectedCount > 0 && errors.length === selectedCount;
   if (!rateLimit) {
     nextState.consecutiveFailures = allFailed ? state.consecutiveFailures + 1 : 0;
   }
+
+  nextState.unread = errors.map(([label]) => label);
 
   // null cand rularea a mers -- o limita expirata nu ramane agatata in state.
   nextState.rateLimitedUntil = primary.blockedUntil ? primary.blockedUntil.toISOString() : null;
@@ -134,12 +145,12 @@ async function runOwner(config, now, cache) {
     nextState.nextIntervalSeconds = null;
   } else {
     const budget = Number(process.env.ASP_DAILY_BUDGET) || BUDGET_PER_IDNP * identities.length;
-    const schedule = computeSchedule({ stats: nextState.stats, budget, categoriesPerRun: selectedCount });
+    const schedule = computeSchedule({ stats: nextState.stats, budget, categoriesPerRun: cadenceCount });
     const usedToday = nextState.aspDaily.count + nextState.aspDailyBackup.count;
     nextState.schedule = schedule;
     // Orarul pe ore (dupa ce sunt destule date) sau, pana atunci, doar bugetul: cereri/zi impartite
     // la categoriile active -- 1 categorie = cat de des permite cota, mai multe = mai rar.
-    const byBudget = budgetInterval({ budget, categoriesPerRun: selectedCount });
+    const byBudget = budgetInterval({ budget, categoriesPerRun: cadenceCount });
     if (usedToday >= budget && selectedCount > 0) {
       // Bugetul zilei consumat deja -> asteptam resetul de la 00:00 UTC (plafonat la maximul
       // acceptat de ci-loop.sh; apoi se reia, iar circuit breaker-ul 429 acopera restul).
@@ -154,9 +165,24 @@ async function runOwner(config, now, cache) {
     );
   }
 
-  for (const msg of messages) {
-    await sendTelegramMessage(config.telegram, msg, BOOKING_KEYBOARD);
+  // Singurul alt mesaj automat: calendarul nu s-a mai putut citi de 3 ore (o data per oprire).
+  const health = trackHealth(state, { selected: selectedCount, read: categoryResults.length, allFailed }, now);
+  try {
+    for (const msg of messages) {
+      await sendTelegramMessage(config.telegram, msg, BOOKING_KEYBOARD);
+    }
+    if (health.message) await sendTelegramMessage(config.telegram, health.message);
+  } catch (err) {
+    // Mesajul se reincearca la rularea urmatoare: pastram zilele stiute dinainte (si statisticile, ca
+    // aceeasi deschidere sa nu se numere de doua ori), dar nu pierdem contorul de cereri, limita 429 si cadenta.
+    const { earliest, slots, initialized, horizon, stats } = state;
+    await saveState(STATE_PATH, {
+      ...nextState, earliest, slots, initialized, horizon, stats, failingSince: health.failingSince, brokenAlertSent: false,
+    });
+    throw err;
   }
+  nextState.failingSince = health.failingSince;
+  nextState.brokenAlertSent = health.brokenAlertSent;
 
   await saveState(STATE_PATH, nextState);
 

@@ -41,6 +41,7 @@ export function summarizePrefs(prefs) {
   if (prefs.lastExam) parts.push(`ultimul examen ${formatDateHuman(prefs.lastExam)}`);
   if (prefs.from) parts.push(`doar de la ${formatDateHuman(prefs.from)}`);
   if (prefs.before) parts.push(`doar până la ${formatDateHuman(prefs.before)}`);
+  if (prefs.paused) parts.unshift('ALERTE OPRITE (am programat)');
   return parts.join(' · ');
 }
 
@@ -67,13 +68,22 @@ export function buildStatusMessage({ now = new Date(), owner, guests, counts, ow
       lines.push(line('⏲', `Cadență: la ~${Math.round(owner.nextIntervalSeconds / 60)} min între verificări${owner.schedule?.active ? ' (adaptivă, vezi /statistici)' : ''}`));
     }
     const count = owner.aspDaily?.count ?? 0;
-    lines.push(line('🔌', `Cereri ASP azi (UTC): ${count}`));
+    const backupCount = owner.aspDailyBackup?.count ?? 0;
+    lines.push(line('🔌', `Cereri ASP azi (UTC): ${count}${backupCount > 0 ? ` + ${backupCount} pe rezervă` : ''}`));
     const until = owner.rateLimitedUntil ? new Date(owner.rateLimitedUntil) : null;
     lines.push(
       until && until > now
         ? line('🚦', `Limită ASP: ACTIVĂ până la ${formatBlockUntil(until, now)}`)
         : line('🚦', 'Limită ASP: nu'),
     );
+    const backupUntil = owner.backupRateLimitedUntil ? new Date(owner.backupRateLimitedUntil) : null;
+    if (backupUntil && backupUntil > now) {
+      lines.push(line('🚦', `Limită ASP pe rezervă: ACTIVĂ până la ${formatBlockUntil(backupUntil, now)}`));
+    }
+    // O singura categorie stricata (ex. filiala redenumita de ASP) nu da niciun mesaj automat: se vede aici.
+    if (owner.unread?.length > 0) {
+      lines.push(line('⚠️', `Necitite la ultima verificare: ${owner.unread.join(', ')}`));
+    }
     if (owner.consecutiveFailures > 0) {
       lines.push(line('⚠️', `Eșecuri consecutive la citire: ${owner.consecutiveFailures}`));
     }

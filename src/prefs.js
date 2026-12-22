@@ -7,7 +7,7 @@
 // si fara TTL. Un chat fara prefs salvate foloseste DEFAULT_PREFS: tot pornit, ca inainte.
 
 import { CATEGORIES } from './config.js';
-import { escapeMarkdownV2, formatDateHuman } from './format.js';
+import { escapeMarkdownV2, formatDateHuman, getLocalDateString } from './format.js';
 
 export const SETTINGS_COMMAND = '/setari';
 
@@ -37,6 +37,7 @@ export const DEFAULT_PREFS = {
   from: null, // "YYYY-MM-DD" sau null -- inceputul ferestrei dorite (optional)
   before: null, // "YYYY-MM-DD" sau null -- sfarsitul ferestrei dorite (optional)
   lastExam: null, // "YYYY-MM-DD" sau null -- data ultimului examen; vezi MIN_GAP_DAYS
+  paused: false, // „Am programat”: fara alerte si fara cereri ASP automate, pana la reluare
 };
 
 const GEARBOXES = new Set(['mecanica', 'automata']);
@@ -87,6 +88,7 @@ export function normalizePrefs(raw) {
     from: isoDateOrNull(r.from),
     before: isoDateOrNull(r.before),
     lastExam: isoDateOrNull(r.lastExam),
+    paused: bool(r.paused, DEFAULT_PREFS.paused),
   };
 }
 
@@ -144,6 +146,8 @@ const TOGGLE_KEYS = new Set(['teoretic', 'practic', 'obisnuit', 'urgent']);
  * Un path necunoscut (buton dintr-un mesaj vechi) intoarce prefs neschimbate, nu arunca.
  */
 export function togglePref(prefs, path) {
+  // Explicit, nu inversare: un dublu-tap nu trebuie sa anuleze actiunea.
+  if (path === 'resume') return { ...prefs, paused: false };
   if (TOGGLE_KEYS.has(path)) return { ...prefs, [path]: !prefs[path] };
   if (path.startsWith('gear:')) {
     const gearbox = path.slice('gear:'.length);
@@ -186,9 +190,15 @@ function toggleLabel(on, label) {
   return `${on ? '✅' : '❌'} ${label}`;
 }
 
-export function buildSettingsKeyboard(prefs) {
+/** „Pana la" a trecut: nicio zi nu mai incape in fereastra, deci nu mai vin alerte. */
+export function isWindowExpired(prefs, now = new Date()) {
+  return Boolean(prefs.before) && prefs.before < getLocalDateString(now);
+}
+
+export function buildSettingsKeyboard(prefs, now = new Date()) {
   return {
     inline_keyboard: [
+      ...(prefs.paused ? [[{ text: '▶️ Pornește alertele', callback_data: 'pref:resume' }]] : []),
       [
         { text: toggleLabel(prefs.teoretic, 'Teoretic'), callback_data: 'pref:teoretic' },
         { text: toggleLabel(prefs.practic, 'Practic'), callback_data: 'pref:practic' },
@@ -214,7 +224,7 @@ export function buildSettingsKeyboard(prefs) {
       ],
       [
         {
-          text: prefs.before ? `📅 Până la: ${formatDateHuman(prefs.before)}` : '📅 Până la: oricând',
+          text: prefs.before ? `📅 Până la: ${formatDateHuman(prefs.before)}${isWindowExpired(prefs, now) ? ' ⚠️ a trecut' : ''}` : '📅 Până la: oricând',
           callback_data: 'pref:before',
         },
       ],
@@ -228,17 +238,34 @@ export function buildSettingsKeyboard(prefs) {
   };
 }
 
-export function buildSettingsSummary() {
+export function buildSettingsSummary(checkLine = '') {
   return [
     `⚙️ *${escapeMarkdownV2('Setările tale')}*`,
     '',
     escapeMarkdownV2('Apasă un buton ca să pornești/oprești. Doar ce e ✅ apare la /acum și în alertele automate. Cutia de viteze (mecanică sau automată) și filialele se aplică doar la practic. „De la" și „Până la" (opționale) aleg intervalul de zile pentru care primești alerte; poți seta doar una dintre ele. Cu „Ultimul examen" + „Până la", primești alerte doar pentru date între cele două (ex: 25–28 dec). Doar cu „Ultimul examen", datele din primele 5 zile (teoretic) sau 10 zile (practic) după examen sunt ascunse. Primești alertă doar când se deschide o zi mai devreme decât cea mai apropiată zi rezervabilă știută, niciodată pentru zile noi mai târzii.'),
+    ...(checkLine ? ['', escapeMarkdownV2(checkLine)] : []),
   ].join('\n');
 }
 
+/**
+ * Linia din /setari care spune cat de des se fac verificarile automate. `intervalSeconds` = cat
+ * dureaza intre doua verificari ale acestui chat.
+ */
+export function buildCheckLine(prefs, intervalSeconds) {
+  if (prefs.paused) return '⏸ Alertele sunt oprite (ai apăsat „Am programat”).';
+  const count = selectCategories(prefs).length;
+  if (count === 0) return '⏱ Nu urmărești nicio categorie, deci nu verific nimic automat.';
+  const what = count === 1 ? '1 categorie' : `${count} categorii`;
+  return `⏱ Verific automat cam la ${Math.round(intervalSeconds / 60)} min (${what}). Cu mai puține bifate verific mai des.`;
+}
+
 /** Linie de context pentru /acum cand exista o fereastra de date; '' altfel. */
-export function buildTargetNote(prefs) {
+export function buildTargetNote(prefs, now = new Date()) {
   const { from, before, lastExam } = prefs;
+  if (prefs.paused) return `⏸ ${escapeMarkdownV2('Alertele automate sunt oprite (ai apăsat „Am programat”). Le pornești din /setari.')}`;
+  if (isWindowExpired(prefs, now)) {
+    return `⚠️ ${escapeMarkdownV2(`„Până la" (${formatDateHuman(before)}) a trecut, deci nu mai primești alerte. Schimbă data din /setari.`)}`;
+  }
   const start = [from, lastExam].filter(Boolean).sort().at(-1) ?? null;
   if (before && start) {
     return `🎯 ${escapeMarkdownV2(`Doar date între ${formatDateHuman(start)} și ${formatDateHuman(before)}`)}`;

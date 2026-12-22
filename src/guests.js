@@ -7,6 +7,7 @@
 //
 // `userStore.js` e importat dinamic ca acest modul sa poata fi incarcat si fara `redis`.
 
+import { fetchCategoryDates } from './asp.js';
 import { checkPerson } from './check.js';
 import { EMPTY_STATE } from './state.js';
 import { normalizePrefs, selectCategories } from './prefs.js';
@@ -26,6 +27,12 @@ const OPT_OUT_FOOTER = `🔕 ${escapeMarkdownV2('Nu mai vrei notificări automat
 // (cadenta proprietarului).
 const GUEST_INTERVAL_TOLERANCE_MS = 60 * 1000;
 
+// Functia Vercel are 120s in total. Cu retry-ul implicit, o singura categorie agatata tine ~74s: rularea
+// era oprita la jumatate, fara state salvat. Dupa buget nu mai pleaca nicio cerere ASP, iar invitatii
+// neatinsi raman scadenti pentru rularea urmatoare.
+const RUN_BUDGET_MS = 80_000;
+const GUEST_FETCH_OPTIONS = { retryDelays: [2000], timeoutMs: 10_000 };
+
 /** Intervalul de verificare al unui invitat (ms), dupa cate categorii urmareste. */
 export function guestIntervalMs(prefs) {
   return budgetInterval({ budget: BUDGET_PER_IDNP, categoriesPerRun: selectCategories(prefs).length }) * 1000;
@@ -42,7 +49,7 @@ function withFooter(message, footer) {
   return `${message}\n\n${footer}`;
 }
 
-async function runGuest({ store, telegram, guest, now, cache }) {
+async function runGuest({ store, telegram, guest, now, cache, deadline }) {
   const { chatId } = guest;
 
   // Motivul fiecarui "skipped" se logheaza cu chat_id (fara date personale), ca sa se vada de ce
@@ -68,12 +75,20 @@ async function runGuest({ store, telegram, guest, now, cache }) {
     }
     return skip('no_consent');
   }
+  const prefs = normalizePrefs(await store.getPrefs(chatId));
+  // „Am programat”: nicio cerere ASP; state-ul gol face ca reluarea sa porneasca de la un baseline nou.
+  if (prefs.paused) {
+    await store.setGuestState(chatId, EMPTY_STATE());
+    return skip('paused');
+  }
   if (await store.getAspBlock(person.idnp)) return skip('asp_blocked'); // cota ASP a lui e epuizata
 
   const state = { ...EMPTY_STATE(), ...((await store.getGuestState(chatId)) ?? {}) };
-  const prefs = normalizePrefs(await store.getPrefs(chatId));
   if (!guestDueForCheck(state, now, guestIntervalMs(prefs))) return skip('not_due'); // inca in intervalul lui
-  const result = await checkPerson({ person, state, now, cache, prefs });
+  if (Date.now() >= deadline) return skip('no_time');
+  const fetchDates = (category, who, opts) =>
+    fetchCategoryDates(category, who, { ...opts, fetchOptions: { ...GUEST_FETCH_OPTIONS, deadline } });
+  const result = await checkPerson({ person, state, now, cache, prefs, fetchDates });
   console.log(
     `[guest] chat=${chatId} checked asp_429=${result.rateLimit ? `until=${new Date(result.rateLimit.until).toISOString()}` : 'no'} messages=${result.messages.length}`,
   );
@@ -81,9 +96,21 @@ async function runGuest({ store, telegram, guest, now, cache }) {
   // Aceeasi blocare pe care o foloseste si /acum; fara mesaj, rularile urmatoare sar peste invitat.
   if (result.rateLimit) await store.setAspBlock(person.idnp, result.rateLimit.until);
 
+  // Timpul s-a terminat inainte sa citim ceva: ramane scadent pentru rularea urmatoare.
+  if (result.categoryResults.length === 0 && Date.now() >= deadline) return skip('no_time');
+
   const { messages } = result;
-  for (const message of messages) {
-    await sendTelegramMessage({ botToken: telegram.botToken, chatId }, withFooter(message, OPT_OUT_FOOTER), BOOKING_KEYBOARD);
+  try {
+    for (const message of messages) {
+      await sendTelegramMessage({ botToken: telegram.botToken, chatId }, withFooter(message, OPT_OUT_FOOTER), BOOKING_KEYBOARD);
+    }
+  } catch (err) {
+    // Refuz definitiv (403 = a blocat botul): pastram diff-ul vechi, dar notam verificarea. Altfel ar
+    // parea mereu scadent si i-am citi calendarul la fiecare bataie a buclei, pana la 429.
+    if (err.status >= 400 && err.status < 500 && err.status !== 429) {
+      await store.setGuestState(chatId, { ...state, lastRun: now.toISOString() });
+    }
+    throw err;
   }
 
   // Salvat DUPA trimitere: daca Telegram a refuzat (eroare trecatoare), state-ul vechi ramane
@@ -97,7 +124,8 @@ async function runGuest({ store, telegram, guest, now, cache }) {
  * failed }. NU inchide conexiunea Redis: ruleaza intr-o functie Vercel (api/notify-guests.js)
  * a carei instanta calda e folosita si de webhook -- inchiderea ar rupe o cerere concurenta.
  */
-export async function runGuests({ telegram, now = new Date(), cache = new Map() }) {
+export async function runGuests({ telegram, now = new Date(), cache = new Map(), budgetMs = RUN_BUDGET_MS }) {
+  const deadline = Date.now() + budgetMs;
   const store = await import('./userStore.js');
   const summary = { checked: 0, skipped: 0, sent: 0, failed: 0 };
 
@@ -106,7 +134,7 @@ export async function runGuests({ telegram, now = new Date(), cache = new Map() 
     // try/catch PER invitat: unul cu probleme (ex. a blocat botul -> Telegram 403) nu
     // trebuie sa opreasca restul.
     try {
-      const outcome = await runGuest({ store, telegram, guest, now, cache });
+      const outcome = await runGuest({ store, telegram, guest, now, cache, deadline });
       if (outcome === 'skipped') summary.skipped += 1;
       else {
         summary.checked += 1;

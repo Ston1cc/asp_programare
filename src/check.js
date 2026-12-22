@@ -31,7 +31,8 @@ import { filterCurrentAndNextMonth, buildAlertMessage } from './format.js';
 export async function checkPerson({ person, state, now = new Date(), cache, categories, prefs = DEFAULT_PREFS, fetchDates = fetchCategoryDates }) {
   // Se citesc DOAR categoriile active din /setari (mai putine cereri din cota ASP). `categories`
   // explicit are prioritate (teste).
-  const toFetch = categories ?? selectCategories(prefs);
+  // In pauza („Am programat”) nu se citeste nimic si totul e uitat: la reluare, baseline silentios.
+  const toFetch = prefs.paused ? [] : (categories ?? selectCategories(prefs));
   const categoryResults = [];
   const errors = [];
   let rateLimit = null;

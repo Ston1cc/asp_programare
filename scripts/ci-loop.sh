@@ -127,7 +127,14 @@ while true; do
 
   # Codul se reia din git la fiecare iteratie: un push nou intra in vigoare la urmatoarea
   # verificare, nu abia dupa ~5 ore, cand porneste urmatorul job.
+  # Codul nou intra in vigoare doar daca trece testele; altfel ramanem pe ultimul commit bun.
+  # `env -i`: testele nu primesc secretele jobului.
+  GOOD=$(git rev-parse HEAD)
   git pull --rebase --autostash -q origin master || echo "WARN: pull esuat, continui cu codul curent."
+  if [ "$(git rev-parse HEAD)" != "$GOOD" ] && ! env -i PATH="$PATH" node --test; then
+    echo "::error::Testele pica pe codul nou; continui cu $GOOD."
+    git reset -q --keep "$GOOD"
+  fi
 
   node src/index.js
   LAST_RC=$?

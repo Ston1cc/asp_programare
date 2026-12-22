@@ -23,12 +23,16 @@ export const TRIGGER_COMMANDS = new Set(['/acum', '/live', '/check']);
 // de locatii.
 const FAST_FETCH_OPTIONS = { retryDelays: [1500], timeoutMs: 6000 };
 
+// Cele 3 apeluri inlantuite cu reincercari pot ajunge la ~40s cand ASP nu raspunde: functia era oprita
+// la 30s fara niciun raspuns, iar Telegram retrimitea acelasi update (alte 8 cereri din cota).
+const LIVE_BUDGET_MS = 18_000;
+
 /**
  * Interogheaza LIVE (in paralel) categoriile alese in /setari si construieste mesajul de
  * raspuns. Citeste doar categoriile selectate -- mai putine cereri din cota ASP -- si taie
  * zilele de dupa tinta ("Pana la"), daca exista.
  */
-export async function buildLiveReply(person, { now = new Date(), prefs = DEFAULT_PREFS, backupPerson = null } = {}) {
+export async function buildLiveReply(person, { now = new Date(), prefs = DEFAULT_PREFS, backupPerson = null, budgetMs = LIVE_BUDGET_MS } = {}) {
   const categories = selectCategories(prefs);
   if (categories.length === 0) {
     return {
@@ -43,10 +47,11 @@ export async function buildLiveReply(person, { now = new Date(), prefs = DEFAULT
   // Failover per categorie (doar proprietarul, `backupPerson` = ASP_IDNP_2): la 429 pe `person` aceeasi
   // categorie se reia pe rezerva, ca in bucla CI (src/index.js). Cota e per IDNP, deci rezerva are
   // cota proprie. Fara `backupPerson` comportamentul ramane cel de dinainte (invitatii nu il au).
+  const deadline = Date.now() + budgetMs;
   let rateLimitedUntil = null; // 429 pe `person`
   let backupRateLimitedUntil = null; // 429 pe `backupPerson`
   const fetchOne = async (category, cache) => {
-    const options = { fetchOptions: FAST_FETCH_OPTIONS, cache };
+    const options = { fetchOptions: { ...FAST_FETCH_OPTIONS, deadline }, cache };
     try {
       return await fetchCategoryDates(category, person, options);
     } catch (err) {
@@ -97,7 +102,7 @@ export async function buildLiveReply(person, { now = new Date(), prefs = DEFAULT
 
   const categoryResults = filterCategoryResultsByPrefs(prefs, fetched);
   const lines = buildLiveNowMessage({ categoryResults, now }).split('\n');
-  const note = buildTargetNote(prefs);
+  const note = buildTargetNote(prefs, now);
   // buildLiveNowMessage: [titlu, oras, '', ...] -- nota de tinta vine sub oras.
   if (note) lines.splice(2, 0, note);
   let message = lines.join('\n');

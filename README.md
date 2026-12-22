@@ -16,11 +16,17 @@ când contează: **când poți programa mai devreme decât înainte**.
 
 ## Ce face
 
-- **Monitorizează 8 categorii:** examen teoretic și practic, programare obișnuită și urgentă,
-  practicul pe 3 filiale din Chișinău (Rădăuțanu, Calea Ieșilor, Salcâmilor).
+- **Monitorizează până la 8 categorii:** examen teoretic și practic, programare obișnuită și urgentă,
+  practicul pe 3 filiale din Chișinău (Rădăuțanu, Calea Ieșilor, Salcâmilor), cutie manuală sau
+  automată (la alegere în `/setari`).
 - **Alertă 🔥 doar pentru zile mai devreme** decât cea mai devreme dată cunoscută pe categorie.
   Zilele noi care apar după ea nu generează mesaje.
-- **Niciun alt mesaj automat:** fără rezumat zilnic, fără mesaje de limită ASP sau de eroare.
+- **Aproape niciun alt mesaj automat:** fără rezumat zilnic, fără mesaje de limită ASP. O singură
+  excepție: dacă 3 ore la rând nu se poate citi nicio categorie, proprietarul primește un mesaj (o
+  dată per oprire), ca tăcerea să nu pară „nu sunt locuri".
+- **„✅ Am programat”:** buton sub fiecare alertă. Oprește alertele și cererile ASP automate, până
+  apeși „Pornește alertele” (în răspuns sau în `/setari`).
+- **Cadența la vedere:** `/setari` arată cam la cât timp se face verificarea automată.
 - **`/acum`:** verificare live în 1-2 secunde, la cerere.
 - **`/setari`:** alegi ce urmărești (teoretic/practic, obișnuit/urgent, filiale) și, opțional, o fereastră de
   date („De la” 25 dec + „Până la” 28 dec = alerte doar pentru 25–28 dec).
@@ -32,12 +38,12 @@ când contează: **când poți programa mai devreme decât înainte**.
 | Comandă | Cine | Ce face |
 |---|---|---|
 | `/acum` (`/live`, `/check`) | toți | cele mai apropiate date, citite live |
-| `/setari` | toți | filtre: categorii, filiale, dată-țintă |
+| `/setari` | toți | filtre: categorii, filiale, cutie de viteze, interval de date |
 | `/help` | toți | lista comenzilor disponibile pentru tine |
 | `/start`, `/inregistrare` | invitați | cerere de acces, apoi introducerea IDNP / serie / dată |
 | `/notificari` | invitați | pornește/oprește alertele automate |
 | `/sterge` | invitați | șterge datele salvate (cu confirmare) |
-| `/status` | proprietar | starea checker-ului, cererile ASP de azi, invitații |
+| `/status` | proprietar | starea checker-ului, cererile ASP de azi, categoriile necitite, invitații |
 | `/statistici` | proprietar | când apar de obicei locurile (pe ore și zile) + cadența adaptivă |
 | `/utilizatori`, `/cereri` | proprietar | persoanele aprobate / toate cererile de acces |
 | `/revoca <chat_id>` | proprietar | retrage accesul și șterge datele unei persoane |
@@ -98,7 +104,9 @@ rămâne cadența calculată doar din buget (cea de mai sus). O oprești cu vari
 - Datele invitaților (IDNP, seria și data buletinului) sunt **criptate AES-256-GCM** înainte să
   ajungă în Redis, cu o cheie (`USER_DATA_KEY`) păstrată separat; au TTL și se pot șterge oricând
   cu `/sterge`.
-- Mesajele în care cineva își scrie datele sunt șterse din chat imediat după citire.
+- Mesajele în care cineva își scrie datele sunt șterse din chat imediat după citire, chiar dacă
+  înregistrarea expirase între timp.
+- `/sterge` șterge și numele din cererea de acces; accesul aprobat rămâne.
 - Accesul altor persoane se acordă doar manual, de proprietar (butoane Aprobă / Respinge).
 - Înainte de a cere IDNP-ul, botul afișează un aviz de confidențialitate și cere acord explicit
   (buton „Sunt de acord"); acordul se salvează cu versiunea textului și se retrage cu `/sterge`.
@@ -174,6 +182,7 @@ salvate devin ilizibile și invitații trebuie să se reînregistreze.
 ```
 src/
 ├─ index.js         verificarea periodică a proprietarului (alertă, limita ASP)
+├─ health.js        mesajul „nu pot citi calendarul"
 ├─ check.js         verificarea unei persoane: fetch + diff + mesaje (comun proprietar/invitați)
 ├─ guests.js        notificările automate ale invitaților
 ├─ asp.js           clientul API ASP (cu retry, timeout, fără retry la 429)
@@ -187,24 +196,38 @@ src/
 ├─ userStore.js     Redis: date criptate, acces, setări, limite
 ├─ telegram.js      clientul Telegram Bot API și tastaturile
 ├─ config.js        categoriile monitorizate și variabilele de mediu
+├─ watchdog.js      logica „s-au oprit verificările"
+├─ consent.js       avizul de confidențialitate
+├─ payment.js       accesul cu plată
+├─ webhook/         comenzile Telegram: proprietar, invitați, butoane, setări, /acum
 └─ secret.js        comparare de secrete în timp constant
 api/
-├─ telegram-webhook.js   comenzile Telegram
+├─ telegram-webhook.js   intrarea webhook-ului (secret + rutare)
+├─ watchdog.js           apelat de un pinger extern
 ├─ notify-guests.js      apelat din CI după fiecare verificare
 └─ owner-prefs.js        setările proprietarului, pentru CI
+test/                    `npm test` (fără rețea, fără Redis)
 scripts/
 ├─ ci-loop.sh            bucla de verificare din GitHub Actions
 └─ set-commands.mjs      meniul de comenzi Telegram
 state/slots.json         starea checker-ului (ignorat pe master; trăiește pe branch-ul `state`)
 ```
 
+## Teste și publicare
+
+```bash
+npm test
+```
+
+Un push pe `master` ajunge singur în producție (Vercel și bucla din Actions), dar doar dacă testele
+trec: altfel Vercel sare peste deploy, iar bucla rămâne pe ultimul commit bun.
+
 ## Limitări
 
-- Doar Chișinău și categoria B; practicul e fixat pe cutie manuală (`BMechanical` în
-  `src/config.js`; `BAutomatic` există și a fost verificat).
+- Doar Chișinău și categoria B.
 - Cadența e limitată de cota zilnică ASP per IDNP, nu de infrastructură.
 - API-ul ASP nu e public documentat: dacă portalul își schimbă structura, rulările eșuează
-  (vizibil în `/status` și în Actions), fără mesaj pe Telegram.
+  (vizibil în `/status` și în Actions), iar după 3 ore proprietarul primește un mesaj pe Telegram.
 - GitHub poate anula joburile; lanțul se reia din cron-ul de siguranță, cu o pauză de cel mult
   câteva ore.
 

@@ -7,7 +7,7 @@ import { loadConfig } from '../src/config.js';
 import { runGuests } from '../src/guests.js';
 import { isValidSecret } from '../src/secret.js';
 import { sanitizeStats, sanitizeSchedule } from '../src/stats.js';
-import { tryAcquireGuestRunLock, releaseGuestRunLock, setStatus } from '../src/userStore.js';
+import { tryAcquireGuestRunLock, releaseGuestRunLock, setAspBlock, setStatus } from '../src/userStore.js';
 
 // CI trimite aici state/slots.json al proprietarului; pastram doar campurile de care are
 // nevoie /status (nimic din zilele libere sau din date personale).
@@ -17,7 +17,9 @@ function pickOwnerStatus(body) {
     lastRun: typeof body.lastRun === 'string' ? body.lastRun : null,
     lastHeartbeatDate: typeof body.lastHeartbeatDate === 'string' ? body.lastHeartbeatDate : null,
     rateLimitedUntil: typeof body.rateLimitedUntil === 'string' ? body.rateLimitedUntil : null,
+    backupRateLimitedUntil: typeof body.backupRateLimitedUntil === 'string' ? body.backupRateLimitedUntil : null,
     consecutiveFailures: Number.isFinite(body.consecutiveFailures) ? body.consecutiveFailures : 0,
+    unread: Array.isArray(body.unread) ? body.unread.filter((l) => typeof l === 'string').slice(0, 14) : [],
     // Statistici + programul adaptiv (src/stats.js), pentru /statistici si /status.
     stats: sanitizeStats(body.stats),
     schedule: sanitizeSchedule(body.schedule),
@@ -26,7 +28,22 @@ function pickOwnerStatus(body) {
       body.aspDaily && typeof body.aspDaily === 'object'
         ? { date: String(body.aspDaily.date ?? ''), count: Number(body.aspDaily.count) || 0 }
         : null,
+    aspDailyBackup:
+      body.aspDailyBackup && typeof body.aspDailyBackup === 'object'
+        ? { date: String(body.aspDailyBackup.date ?? ''), count: Number(body.aspDailyBackup.count) || 0 }
+        : null,
   };
+}
+
+/** Limita 429 intalnita de checker, pusa si unde o citeste /acum: altfel /acum lovea ASP pe un IDNP blocat. */
+async function shareOwnerBlocks(cfg, status) {
+  for (const [person, iso] of [
+    [cfg.person, status.rateLimitedUntil],
+    [cfg.backupPerson, status.backupRateLimitedUntil],
+  ]) {
+    const until = iso ? new Date(iso) : null;
+    if (person && until && !Number.isNaN(until.getTime())) await setAspBlock(person.idnp, until);
+  }
 }
 
 // Verificarea e secventiala per invitat (8 cereri ASP fiecare) -- 120s acopera confortabil
@@ -61,6 +78,7 @@ export default async function handler(req, res) {
     if (ownerStatus?.lastRun) {
       try {
         await setStatus('owner', ownerStatus);
+        await shareOwnerBlocks(cfg, ownerStatus);
       } catch (err) {
         console.error('Nu am putut salva status:owner:', err.message);
       }

@@ -8,6 +8,10 @@ export const EMPTY_STATE = () => ({
   lastRun: null,
   lastHeartbeatDate: null,
   consecutiveFailures: 0,
+  unread: [], // etichetele categoriilor care au esuat la ultima rulare (pentru /status)
+  // Alarma "sunt stricat" (src/health.js): de cand nu se mai citeste nimic si daca s-a anuntat.
+  failingSince: null,
+  brokenAlertSent: false,
   earliest: {}, // { [categoryKey]: "YYYY-MM-DD" }
   slots: {}, // { "categoryKey|YYYY-MM-DD": { date, timeSlots } }
   initialized: {}, // { [categoryKey]: true } -- odata setat, categoria a fost deja evaluata

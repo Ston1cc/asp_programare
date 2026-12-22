@@ -7,6 +7,8 @@
 // decat intervalul asteptat, lantul s-a rupt (job anulat, runner picat, GitHub cazut) sau CI nu
 // mai ajunge la Vercel -- in ambele cazuri proprietarul nu mai primeste verificari.
 
+import { escapeMarkdownV2 } from './format.js';
+
 const MIN_GRACE_SECONDS = 30 * 60; // sub 30 min nu alertam, oricat de des ar fi cadenta
 const EXTRA_SECONDS = 10 * 60; // marja pentru predarea intre doua joburi (coada GitHub)
 const REMIND_AFTER_MS = 6 * 60 * 60 * 1000; // cat timp ramane stricat, reamintim la 6 ore
@@ -53,15 +55,16 @@ export function formatAge(seconds) {
 
 export const ACTIONS_URL = 'https://github.com/Ston1cc/asp_programare/actions/workflows/check.yml';
 
+/** MarkdownV2, ca orice mesaj trimis cu sendTelegramMessage (neescapat, Telegram raspunde 400). */
 export function buildWatchdogMessage(kind, { ageSeconds, staleAfter }) {
   if (kind === 'recover') {
-    return `✅ Verificările ASP au reluat (ultima rulare acum ${formatAge(ageSeconds)}).`;
+    return escapeMarkdownV2(`✅ Verificările ASP au reluat (ultima rulare acum ${formatAge(ageSeconds)}).`);
   }
   const head = kind === 'remind' ? '⚠️ Încă nicio verificare ASP' : '⚠️ Verificările ASP s-au oprit';
-  return (
+  return escapeMarkdownV2(
     `${head}: ultima rulare a fost acum ${formatAge(ageSeconds)} ` +
     `(se așteaptă una cel puțin la ${formatAge(staleAfter)}).\n\n` +
     `Lanțul din GitHub Actions s-a rupt probabil. Pornește-l: Actions → „Verifica locuri ASP” → Run workflow. ` +
-    `Până atunci nu primești alerte pentru locuri noi.`
+    `Până atunci nu primești alerte pentru locuri noi.`,
   );
 }

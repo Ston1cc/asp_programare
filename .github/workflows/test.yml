@@ -1,0 +1,22 @@
+name: Teste
+
+# Doar pentru vizibilitate (X rosu pe commit). Blocarea codului stricat se face in vercel.json
+# (`ignoreCommand`) si in scripts/ci-loop.sh.
+on:
+  push:
+    branches-ignore: [state]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      # Fara `npm ci`: testele folosesc un Redis fals (test/helpers/).
+      - run: node --test
