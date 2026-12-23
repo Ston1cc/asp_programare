@@ -1,18 +1,14 @@
 {
-  "lastRun": "2026-12-23T18:43:12.921Z",
+  "lastRun": "2026-12-23T19:44:01.196Z",
   "lastHeartbeatDate": "2026-12-16",
   "consecutiveFailures": 0,
   "unread": [],
   "failingSince": null,
   "brokenAlertSent": false,
   "earliest": {
-    "practic-urgent-salcamilor": "2026-12-24"
+    "practic-urgent-salcamilor": "2027-01-18"
   },
   "slots": {
-    "practic-urgent-salcamilor|2026-12-24": {
-      "date": "2026-12-24",
-      "timeSlots": 1
-    },
     "practic-urgent-salcamilor|2027-01-18": {
       "date": "2027-01-18",
       "timeSlots": 12
@@ -43,7 +39,7 @@
   "rateLimitedUntil": null,
   "aspDaily": {
     "date": "2026-12-23",
-    "count": 258
+    "count": 278
   },
   "backupRateLimitedUntil": null,
   "aspDailyBackup": {
@@ -114,7 +110,7 @@
         4,
         10,
         11,
-        10,
+        12,
         2,
         7
       ],
@@ -122,44 +118,44 @@
         5,
         33,
         34,
-        30,
+        32,
         18,
         55,
         6
       ],
-      "openings": 181,
-      "days": 234
+      "openings": 183,
+      "days": 236
     }
   },
   "schedule": {
     "active": true,
-    "samples": 181,
+    "samples": 183,
     "runsPerDay": 320,
     "intervals": [
-      541,
-      541,
-      541,
+      542,
+      542,
+      542,
       684,
       684,
       684,
       684,
-      447,
-      447,
-      202,
-      240,
-      202,
+      449,
+      449,
+      204,
+      241,
+      204,
       180,
       180,
       180,
       180,
       180,
       180,
-      332,
-      188,
+      334,
+      189,
       180,
-      188,
-      447,
-      240
+      180,
+      449,
+      241
     ]
   },
   "nextIntervalSeconds": 180
