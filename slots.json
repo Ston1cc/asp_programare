@@ -1,19 +1,21 @@
 {
-  "lastRun": "2026-12-23T11:21:46.068Z",
+  "lastRun": "2026-12-23T12:24:48.164Z",
   "lastHeartbeatDate": "2026-12-16",
-  "consecutiveFailures": 85,
-  "unread": [
-    "Practic urgent — Salcâmilor 28"
-  ],
-  "failingSince": "2026-12-23T06:10:54.464Z",
-  "brokenAlertSent": true,
+  "consecutiveFailures": 0,
+  "unread": [],
+  "failingSince": null,
+  "brokenAlertSent": false,
   "earliest": {
-    "practic-urgent-salcamilor": "2027-01-15"
+    "practic-urgent-salcamilor": "2026-12-24"
   },
   "slots": {
+    "practic-urgent-salcamilor|2026-12-24": {
+      "date": "2026-12-24",
+      "timeSlots": 8
+    },
     "practic-urgent-salcamilor|2027-01-15": {
       "date": "2027-01-15",
-      "timeSlots": 6
+      "timeSlots": 4
     },
     "practic-urgent-salcamilor|2027-01-18": {
       "date": "2027-01-18",
@@ -45,7 +47,7 @@
   "rateLimitedUntil": null,
   "aspDaily": {
     "date": "2026-12-23",
-    "count": 121
+    "count": 142
   },
   "backupRateLimitedUntil": null,
   "aspDailyBackup": {
@@ -108,7 +110,7 @@
         7,
         9,
         11,
-        14,
+        15,
         16,
         18,
         29,
@@ -124,27 +126,27 @@
         5,
         33,
         34,
-        27,
+        28,
         18,
         55,
         6
       ],
-      "openings": 178,
-      "days": 231
+      "openings": 179,
+      "days": 232
     }
   },
   "schedule": {
     "active": true,
-    "samples": 178,
+    "samples": 179,
     "runsPerDay": 320,
     "intervals": [
       543,
       543,
       543,
-      690,
-      690,
-      690,
-      690,
+      688,
+      688,
+      688,
+      688,
       448,
       448,
       202,
