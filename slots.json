@@ -1,13 +1,13 @@
 {
-  "lastRun": "2026-12-26T21:12:15.206Z",
+  "lastRun": "2026-12-26T23:40:53.962Z",
   "lastHeartbeatDate": "2026-12-16",
-  "consecutiveFailures": 5,
+  "consecutiveFailures": 9,
   "unread": [
     "Teoretic urgent",
     "Practic urgent — Salcâmilor 28"
   ],
   "failingSince": "2026-12-26T20:01:18.311Z",
-  "brokenAlertSent": false,
+  "brokenAlertSent": true,
   "earliest": {
     "teoretic-urgent": "2027-01-14",
     "practic-urgent-salcamilor": "2027-01-18"
@@ -94,7 +94,7 @@
   "backupRateLimitedUntil": null,
   "aspDailyBackup": {
     "date": "2026-12-26",
-    "count": 32
+    "count": 40
   },
   "stats": {
     "since": "2026-11-21T18:07:04.690Z",
@@ -208,5 +208,5 @@
       573
     ]
   },
-  "nextIntervalSeconds": 573
+  "nextIntervalSeconds": 1800
 }
