@@ -1,12 +1,13 @@
 {
-  "lastRun": "2026-12-26T11:21:27.187Z",
+  "lastRun": "2026-12-26T12:24:42.054Z",
   "lastHeartbeatDate": "2026-12-16",
   "consecutiveFailures": 0,
   "unread": [],
   "failingSince": null,
   "brokenAlertSent": false,
   "earliest": {
-    "teoretic-urgent": "2027-01-14"
+    "teoretic-urgent": "2027-01-14",
+    "practic-urgent-salcamilor": "2027-01-18"
   },
   "slots": {
     "teoretic-urgent|2027-01-14": {
@@ -40,18 +41,44 @@
     "teoretic-urgent|2027-01-25": {
       "date": "2027-01-25",
       "timeSlots": null
+    },
+    "practic-urgent-salcamilor|2027-01-18": {
+      "date": "2027-01-18",
+      "timeSlots": 4
+    },
+    "practic-urgent-salcamilor|2027-01-19": {
+      "date": "2027-01-19",
+      "timeSlots": 13
+    },
+    "practic-urgent-salcamilor|2027-01-20": {
+      "date": "2027-01-20",
+      "timeSlots": 13
+    },
+    "practic-urgent-salcamilor|2027-01-21": {
+      "date": "2027-01-21",
+      "timeSlots": 12
+    },
+    "practic-urgent-salcamilor|2027-01-22": {
+      "date": "2027-01-22",
+      "timeSlots": 13
+    },
+    "practic-urgent-salcamilor|2027-01-25": {
+      "date": "2027-01-25",
+      "timeSlots": 12
     }
   },
   "initialized": {
-    "teoretic-urgent": true
+    "teoretic-urgent": true,
+    "practic-urgent-salcamilor": true
   },
   "horizon": {
-    "teoretic-urgent": "2027-01-25"
+    "teoretic-urgent": "2027-01-25",
+    "practic-urgent-salcamilor": "2027-01-25"
   },
   "rateLimitedUntil": null,
   "aspDaily": {
     "date": "2026-12-26",
-    "count": 121
+    "count": 146
   },
   "backupRateLimitedUntil": null,
   "aspDailyBackup": {
@@ -142,33 +169,33 @@
   "schedule": {
     "active": true,
     "samples": 184,
-    "runsPerDay": 320,
+    "runsPerDay": 160,
     "intervals": [
-      541,
-      541,
-      541,
-      682,
-      682,
-      682,
-      682,
+      1283,
+      1283,
+      1283,
+      1617,
+      1617,
+      1617,
+      1617,
+      1064,
+      1064,
+      484,
+      573,
+      484,
+      419,
+      330,
+      285,
+      285,
+      184,
+      348,
+      792,
       449,
-      449,
-      204,
-      242,
-      204,
-      180,
-      180,
-      180,
-      180,
-      180,
-      180,
-      334,
-      189,
-      180,
-      180,
-      449,
-      242
+      419,
+      392,
+      1064,
+      573
     ]
   },
-  "nextIntervalSeconds": 180
+  "nextIntervalSeconds": 285
 }
