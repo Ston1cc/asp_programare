@@ -1,24 +1,24 @@
 {
-  "lastRun": "2026-12-25T23:50:21.104Z",
+  "lastRun": "2026-12-26T00:53:28.340Z",
   "lastHeartbeatDate": "2026-12-16",
-  "consecutiveFailures": 28,
+  "consecutiveFailures": 35,
   "unread": [
     "Teoretic urgent"
   ],
   "failingSince": "2026-12-25T21:01:36.733Z",
-  "brokenAlertSent": false,
+  "brokenAlertSent": true,
   "earliest": {},
   "slots": {},
   "initialized": {},
   "horizon": {},
   "rateLimitedUntil": null,
   "aspDaily": {
-    "date": "2026-12-25",
-    "count": 28
+    "date": "2026-12-26",
+    "count": 6
   },
   "backupRateLimitedUntil": null,
   "aspDailyBackup": {
-    "date": "2026-12-25",
+    "date": "2026-12-26",
     "count": 0
   },
   "stats": {
