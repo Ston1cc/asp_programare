@@ -1,20 +1,57 @@
 {
-  "lastRun": "2026-12-26T09:16:14.953Z",
+  "lastRun": "2026-12-26T10:18:26.969Z",
   "lastHeartbeatDate": "2026-12-16",
-  "consecutiveFailures": 110,
-  "unread": [
-    "Teoretic urgent"
-  ],
-  "failingSince": "2026-12-25T21:01:36.733Z",
-  "brokenAlertSent": true,
-  "earliest": {},
-  "slots": {},
-  "initialized": {},
-  "horizon": {},
+  "consecutiveFailures": 0,
+  "unread": [],
+  "failingSince": null,
+  "brokenAlertSent": false,
+  "earliest": {
+    "teoretic-urgent": "2027-01-14"
+  },
+  "slots": {
+    "teoretic-urgent|2027-01-14": {
+      "date": "2027-01-14",
+      "timeSlots": 5
+    },
+    "teoretic-urgent|2027-01-15": {
+      "date": "2027-01-15",
+      "timeSlots": 7
+    },
+    "teoretic-urgent|2027-01-18": {
+      "date": "2027-01-18",
+      "timeSlots": 7
+    },
+    "teoretic-urgent|2027-01-19": {
+      "date": "2027-01-19",
+      "timeSlots": 7
+    },
+    "teoretic-urgent|2027-01-20": {
+      "date": "2027-01-20",
+      "timeSlots": 7
+    },
+    "teoretic-urgent|2027-01-21": {
+      "date": "2027-01-21",
+      "timeSlots": 7
+    },
+    "teoretic-urgent|2027-01-22": {
+      "date": "2027-01-22",
+      "timeSlots": 7
+    },
+    "teoretic-urgent|2027-01-25": {
+      "date": "2027-01-25",
+      "timeSlots": null
+    }
+  },
+  "initialized": {
+    "teoretic-urgent": true
+  },
+  "horizon": {
+    "teoretic-urgent": "2027-01-25"
+  },
   "rateLimitedUntil": null,
   "aspDaily": {
     "date": "2026-12-26",
-    "count": 81
+    "count": 100
   },
   "backupRateLimitedUntil": null,
   "aspDailyBackup": {
@@ -133,5 +170,5 @@
       242
     ]
   },
-  "nextIntervalSeconds": 204
+  "nextIntervalSeconds": 180
 }
