@@ -1,5 +1,5 @@
 {
-  "lastRun": "2026-12-27T21:44:40.378Z",
+  "lastRun": "2026-12-27T22:46:49.671Z",
   "lastHeartbeatDate": "2026-12-16",
   "consecutiveFailures": 0,
   "unread": [],
@@ -131,5 +131,5 @@
       246
     ]
   },
-  "nextIntervalSeconds": 246
+  "nextIntervalSeconds": 549
 }
