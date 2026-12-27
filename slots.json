@@ -1,7 +1,7 @@
 {
-  "lastRun": "2026-12-27T07:04:01.906Z",
+  "lastRun": "2026-12-27T08:10:03.071Z",
   "lastHeartbeatDate": "2026-12-16",
-  "consecutiveFailures": 28,
+  "consecutiveFailures": 36,
   "unread": [
     "Teoretic urgent",
     "Practic urgent — Salcâmilor 28"
@@ -89,7 +89,7 @@
   "rateLimitedUntil": null,
   "aspDaily": {
     "date": "2026-12-27",
-    "count": 38
+    "count": 54
   },
   "backupRateLimitedUntil": null,
   "aspDailyBackup": {
@@ -208,5 +208,5 @@
       573
     ]
   },
-  "nextIntervalSeconds": 484
+  "nextIntervalSeconds": 573
 }
