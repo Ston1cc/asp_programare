@@ -1,5 +1,5 @@
 {
-  "lastRun": "2026-12-27T11:08:44.782Z",
+  "lastRun": "2026-12-27T12:13:26.341Z",
   "lastHeartbeatDate": "2026-12-16",
   "consecutiveFailures": 0,
   "unread": [],
@@ -16,7 +16,7 @@
     },
     "teoretic-urgent|2027-01-14": {
       "date": "2027-01-14",
-      "timeSlots": 4
+      "timeSlots": 3
     },
     "teoretic-urgent|2027-01-15": {
       "date": "2027-01-15",
@@ -90,7 +90,7 @@
   "rateLimitedUntil": null,
   "aspDaily": {
     "date": "2026-12-27",
-    "count": 100
+    "count": 124
   },
   "backupRateLimitedUntil": null,
   "aspDailyBackup": {
@@ -209,5 +209,5 @@
       575
     ]
   },
-  "nextIntervalSeconds": 331
+  "nextIntervalSeconds": 286
 }
