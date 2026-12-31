@@ -14,6 +14,7 @@ import { normalizePrefs, selectCategories } from './prefs.js';
 import { BUDGET_PER_IDNP, budgetInterval } from './stats.js';
 import { escapeMarkdownV2 } from './format.js';
 import { sendTelegramMessage, BOOKING_KEYBOARD } from './telegram.js';
+import { syncAlerts, trackAlert } from './alerts.js';
 import { hasValidConsent, buildConsentPrompt, CONSENT_KEYBOARD, CONSENT_RENEWAL_INTRO } from './consent.js';
 
 // Optiunea de oprire trebuie sa fie vizibila in FIECARE mesaj automat, nu doar la inceput.
@@ -100,9 +101,12 @@ async function runGuest({ store, telegram, guest, now, cache, deadline }) {
   if (result.categoryResults.length === 0 && Date.now() >= deadline) return skip('no_time');
 
   const { messages } = result;
+  const guestTelegram = { botToken: telegram.botToken, chatId };
+  const sentAlerts = [];
   try {
     for (const message of messages) {
-      await sendTelegramMessage({ botToken: telegram.botToken, chatId }, withFooter(message, OPT_OUT_FOOTER), BOOKING_KEYBOARD);
+      const sent = await sendTelegramMessage(guestTelegram, withFooter(message, OPT_OUT_FOOTER), BOOKING_KEYBOARD);
+      sentAlerts.push(sent?.message_id);
     }
   } catch (err) {
     // Refuz definitiv (403 = a blocat botul): pastram diff-ul vechi, dar notam verificarea. Altfel ar
@@ -115,7 +119,19 @@ async function runGuest({ store, telegram, guest, now, cache, deadline }) {
 
   // Salvat DUPA trimitere: daca Telegram a refuzat (eroare trecatoare), state-ul vechi ramane
   // si alerta se reincearca la urmatoarea rulare, in loc sa se piarda.
-  await store.setGuestState(chatId, { ...result.nextState, lastRun: now.toISOString() });
+  // Intai alerta noua: daca editarile de mai jos sunt intrerupte, ea nu pleaca a doua oara.
+  let { alerts } = result.nextState;
+  for (const id of sentAlerts) alerts = trackAlert(alerts, id, result.alertedDays, now);
+  const nextState = { ...result.nextState, alerts, lastRun: now.toISOString() };
+  await store.setGuestState(chatId, nextState);
+  const synced = await syncAlerts({
+    alerts,
+    categoryResults: result.categoryResults,
+    telegram: guestTelegram,
+    now,
+    decorate: (text) => withFooter(text, OPT_OUT_FOOTER),
+  });
+  if (JSON.stringify(synced) !== JSON.stringify(alerts)) await store.setGuestState(chatId, { ...nextState, alerts: synced });
   return messages.length;
 }
 

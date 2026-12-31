@@ -26,6 +26,17 @@ export class RateLimitError extends Error {
   }
 }
 
+/**
+ * Motivul real al unei erori de retea. `fetch` spune mereu doar "fetch failed"; cauza (timeout de
+ * conectare, conexiune refuzata, DNS, TLS) sta in `err.cause`. Doar codul, niciodata corpul cererii:
+ * logurile din Actions sunt publice.
+ */
+export function errorReason(err) {
+  const cause = err?.cause;
+  const code = cause?.code ?? cause?.errors?.[0]?.code ?? cause?.name;
+  return code ? `${err.message} (${code})` : String(err?.message ?? err);
+}
+
 function parseRetryAfter(header, now = Date.now()) {
   if (header) {
     const seconds = Number(header);
@@ -46,14 +57,16 @@ function parseRetryAfter(header, now = Date.now()) {
  * timeout-ul nostru.
  * `deadline` (ms epoch, optional) = limita pentru TOT lantul de apeluri, cu tot cu reincercari: dupa
  * ea nu mai pleaca nicio cerere. Folosit unde functia Vercel ar fi altfel oprita la jumatate.
+ * `onAttempt` (optional) = apelat inainte de fiecare incercare, inclusiv reincercarile.
  */
 async function fetchWithRetry(url, options, label, fetchOptions = {}) {
-  const { retryDelays = DEFAULT_RETRY_DELAYS_MS, timeoutMs = DEFAULT_TIMEOUT_MS, deadline = Infinity } = fetchOptions;
+  const { retryDelays = DEFAULT_RETRY_DELAYS_MS, timeoutMs = DEFAULT_TIMEOUT_MS, deadline = Infinity, onAttempt } = fetchOptions;
   let lastError;
   for (let attempt = 0; attempt <= retryDelays.length; attempt++) {
     const left = deadline - Date.now();
-    if (left <= 0) throw new Error(`${label}: timpul alocat a expirat${lastError ? ` (${lastError.message})` : ''}`);
+    if (left <= 0) throw new Error(`${label}: timpul alocat a expirat${lastError ? ` (${errorReason(lastError)})` : ''}`);
     try {
+      onAttempt?.();
       const res = await fetch(url, { ...options, signal: AbortSignal.timeout(Math.min(timeoutMs, left)) });
       if (res.status === 429) {
         throw new RateLimitError(label, parseRetryAfter(res.headers.get('retry-after')));
@@ -74,7 +87,7 @@ async function fetchWithRetry(url, options, label, fetchOptions = {}) {
       }
     }
   }
-  throw new Error(`${label} a esuat dupa ${retryDelays.length + 1} incercari: ${lastError.message}`);
+  throw new Error(`${label} a esuat dupa ${retryDelays.length + 1} incercari: ${errorReason(lastError)}`);
 }
 
 // `cache`, optional (un Map creat per-request de apelant) -- memoizeaza PROMISIUNEA (nu
@@ -127,7 +140,7 @@ async function getLocationId(serviceId, locationName, fetchOptions, cache) {
   return match.id;
 }
 
-async function getDates({ serviceId, locationId, person, fetchOptions }) {
+async function getDates({ serviceId, locationId, person, fetchOptions, onDatesRequest }) {
   const url = `${API_BASE}/qmatic/dates`;
   const res = await fetchWithRetry(
     url,
@@ -143,7 +156,7 @@ async function getDates({ serviceId, locationId, person, fetchOptions }) {
       }),
     },
     'qmatic/dates',
-    fetchOptions,
+    { ...fetchOptions, onAttempt: onDatesRequest },
   );
   const dates = await res.json();
   if (!Array.isArray(dates)) {
@@ -164,10 +177,11 @@ async function getDates({ serviceId, locationId, person, fetchOptions }) {
  *
  * `fetchOptions`/`cache` optionale -- vezi comentariile de mai sus; omise, comportamentul
  * e identic cu dinainte (folosit de src/index.js, verificarea periodica).
+ * `onDatesRequest` = apelat la fiecare cerere `dates` trimisa, singurele care consuma cota ASP.
  */
-export async function fetchCategoryDates(category, person, { fetchOptions, cache } = {}) {
+export async function fetchCategoryDates(category, person, { fetchOptions, cache, onDatesRequest } = {}) {
   const serviceId = await getServiceId(category.servicePath, fetchOptions, cache);
   const locationId = await getLocationId(serviceId, category.locationName, fetchOptions, cache);
-  const dates = await getDates({ serviceId, locationId, person, fetchOptions });
+  const dates = await getDates({ serviceId, locationId, person, fetchOptions, onDatesRequest });
   return dates;
 }

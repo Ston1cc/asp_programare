@@ -21,6 +21,7 @@ import {
   recordOpenings,
 } from './stats.js';
 import { trackHealth } from './health.js';
+import { syncAlerts, trackAlert } from './alerts.js';
 
 // ASP_STATE_PATH: doar pentru teste, ca sa nu atinga state-ul real.
 const STATE_PATH = process.env.ASP_STATE_PATH || fileURLToPath(new URL('../state/slots.json', import.meta.url));
@@ -89,9 +90,10 @@ async function runOwner(config, now, cache) {
   const fetchDates = async (category, _person, opts) => {
     for (const id of identities) {
       if (id.blockedUntil) continue;
-      id.count += 1;
+      // Doar cererile `dates` consuma cota: o pana la get-service nu trebuie sa manance din buget.
+      const onDatesRequest = () => { id.count += 1; };
       try {
-        return await fetchCategoryDates(category, id.person, opts);
+        return await fetchCategoryDates(category, id.person, { ...opts, onDatesRequest });
       } catch (err) {
         if (!(err instanceof RateLimitError)) throw err;
         console.error(`[${category.key}] ${id === primary ? 'principal' : 'rezerva'} limitat: ${err.message}`);
@@ -165,24 +167,31 @@ async function runOwner(config, now, cache) {
     );
   }
 
-  // Singurul alt mesaj automat: calendarul nu s-a mai putut citi de 3 ore (o data per oprire).
+  // Singurele alte mesaje automate: calendarul nu s-a mai putut citi de 45 min, apoi revenirea (cate o data per oprire).
   const health = trackHealth(state, { selected: selectedCount, read: categoryResults.length, allFailed }, now);
+  const sentAlerts = [];
   try {
     for (const msg of messages) {
-      await sendTelegramMessage(config.telegram, msg, BOOKING_KEYBOARD);
+      const sent = await sendTelegramMessage(config.telegram, msg, BOOKING_KEYBOARD);
+      sentAlerts.push(sent?.message_id);
     }
     if (health.message) await sendTelegramMessage(config.telegram, health.message);
   } catch (err) {
     // Mesajul se reincearca la rularea urmatoare: pastram zilele stiute dinainte (si statisticile, ca
     // aceeasi deschidere sa nu se numere de doua ori), dar nu pierdem contorul de cereri, limita 429 si cadenta.
-    const { earliest, slots, initialized, horizon, stats } = state;
+    const { earliest, slots, initialized, horizon, stats, brokenAlertSent } = state;
+    // Mesajul de stare netrimis (oprire sau revenire) ramane scadent: pastram starea dinaintea lui.
+    const failingSince = health.message ? state.failingSince : health.failingSince;
     await saveState(STATE_PATH, {
-      ...nextState, earliest, slots, initialized, horizon, stats, failingSince: health.failingSince, brokenAlertSent: false,
+      ...nextState, earliest, slots, initialized, horizon, stats, failingSince, brokenAlertSent,
     });
     throw err;
   }
   nextState.failingSince = health.failingSince;
   nextState.brokenAlertSent = health.brokenAlertSent;
+
+  nextState.alerts = await syncAlerts({ alerts: nextState.alerts, categoryResults, telegram: config.telegram, now });
+  for (const id of sentAlerts) nextState.alerts = trackAlert(nextState.alerts, id, result.alertedDays, now);
 
   await saveState(STATE_PATH, nextState);
 

@@ -33,12 +33,12 @@ Tests run with `env -i`, so never make them depend on real environment variables
 The owner wants silence unless it matters. Unsolicited messages are limited to:
 
 1. The "earlier date opened" alert (owner and guests).
-2. Owner only: "I can't read the calendar" after 3 hours with no category readable, once per outage
-   (`src/health.js`). ASP 429 neither starts nor ends that count.
+2. Owner only: "I can't read the calendar" after 45 minutes with no category readable, once per outage,
+   and "I can see it again" when an announced outage ends (`src/health.js`). ASP 429 neither starts nor ends that count.
 3. Guests: the consent prompt when the privacy text changes (at most every 3 days).
 4. Watchdog messages, only with `WATCHDOG_ALERTS=on`.
 
-No daily summary, first-run, rate-limit, backup-switch or recovery messages. Unused builders for
+No daily summary, first-run, rate-limit or backup-switch messages. Unused builders for
 them remain in `format.js`. Command replies and access requests are not affected.
 
 ## Where things run
@@ -81,7 +81,7 @@ Interval = 86400 × active categories ÷ budget (160 per IDNP, or `ASP_DAILY_BUD
 3 min – 2 h. After 20 observed openings it becomes per-hour, following when dates open.
 `ADAPTIVE_CADENCE=off` uses `INTERVAL_SECONDS`. `ci-loop.sh` ignores values above 7200 s. Guests are
 throttled by their own budget and can't be checked more often than the loop ticks. `/acum` requests
-are not counted in `aspDaily`.
+are not counted in `aspDaily`, which counts only `dates` requests actually sent (retries included).
 
 ## Alert rules (`src/state.js`, `src/prefs.js`)
 
@@ -89,6 +89,9 @@ are not counted in `aspDaily`.
 - „Am programat” (`booked` callback) sets `prefs.paused`: no alerts, no automatic ASP requests,
   state forgotten (silent baseline on resume). `/acum` still works. A paused owner's loop keeps the
   one-category cadence so guests are still checked.
+- Sent alerts are tracked in `state.alerts` (message id + announced days, no text). When an announced
+  day disappears, `src/alerts.js` edits the old message to "s-a ocupat" (edits don't notify). Best
+  effort: it never throws or blocks a check. Today or past days are dropped without an edit.
 - First read of a category is a silent baseline. Disabled categories are not fetched and are
   forgotten, so re-enabling starts a new baseline. Categories that failed keep their state.
 - A day beyond the latest ever seen (`horizon`) never alerts: that is the calendar growing.

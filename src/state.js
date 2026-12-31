@@ -20,6 +20,8 @@ export const EMPTY_STATE = () => ({
   // extins calendarul (sau s-a schimbat luna in filterCurrentAndNextMonth), nu ca s-a eliberat
   // un loc -- nu se alerteaza. Vezi computeDiff.
   horizon: {},
+  // Alertele trimise ale caror zile sunt inca libere: { messageId, sentAt, items }, vezi src/alerts.js.
+  alerts: [],
   // ISO -- cat timp `now` e inainte de aceasta valoare, ASP a limitat IDNP-ul (HTTP 429,
   // cota zilnica) si NU facem nicio cerere; vezi RateLimitError in asp.js.
   rateLimitedUntil: null,
@@ -92,7 +94,11 @@ export function forgetCategories(state, categoryKeys) {
     delete horizon[key];
   }
   const slots = Object.fromEntries(Object.entries(state.slots).filter(([key]) => !drop.has(key.split('|')[0])));
-  return { ...state, earliest, initialized, slots, horizon };
+  // Nu mai citim categoria, deci nu mai stim daca ziua anuntata e libera: nu o mai urmarim.
+  const alerts = (state.alerts ?? [])
+    .map((a) => ({ ...a, items: a.items.filter((item) => !drop.has(item.key)) }))
+    .filter((a) => a.items.length > 0);
+  return { ...state, earliest, initialized, slots, horizon, alerts };
 }
 
 export function computeDiff(state, categoryResults, { inWindow = null } = {}) {

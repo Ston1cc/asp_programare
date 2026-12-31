@@ -368,14 +368,20 @@ export function buildAlertMessage({ earlierDays, newLaterDays }) {
   const lines = [];
 
   if (earlierDays.length > 0) {
-    lines.push(`🔥 *${escapeMarkdownV2('S-a deschis o zi mai devreme!')}*`);
+    // `gone` = mesaj editat dupa ce ziua a disparut (src/alerts.js).
+    const allGone = earlierDays.every((ev) => ev.gone);
+    lines.push(allGone ? `⌛ *${escapeMarkdownV2('Ziua s-a ocupat')}*` : `🔥 *${escapeMarkdownV2('S-a deschis o zi mai devreme!')}*`);
     lines.push(`📍 ${escapeMarkdownV2(CITY_NAME)}`);
     lines.push('');
     for (const ev of earlierDays) {
       lines.push(`${ev.category.emoji} *${escapeMarkdownV2(ev.category.label)}*`);
       lines.push(
-        `   ${escapeMarkdownV2(formatDateHuman(ev.newDate))} ${escapeMarkdownV2(slotsLabel(ev.newTimeSlots))}`,
+        `   ${escapeMarkdownV2(formatDateHuman(ev.newDate))} ${escapeMarkdownV2(ev.gone ? '— ❌ s-a ocupat' : slotsLabel(ev.newTimeSlots))}`,
       );
+      if (ev.gone) {
+        lines.push('');
+        continue;
+      }
       if (ev.prevDate) {
         const gained = daysUntil(ev.prevDate) - daysUntil(ev.newDate);
         lines.push(escapeMarkdownV2(`   ↳ era ${formatDateHuman(ev.prevDate)} · cu ${daysWord(gained)} mai devreme`));

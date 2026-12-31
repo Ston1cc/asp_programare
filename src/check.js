@@ -20,7 +20,7 @@ import { filterCurrentAndNextMonth, buildAlertMessage } from './format.js';
  * nu contin IDNP, deci raspunsul e acelasi pentru toti; doar `dates` se cere per persoana.
  *
  * Intoarce { nextState, messages, categoryResults, errors, rateLimit, attempted,
- * events }. `messages` = doar alerta pentru zile mai devreme (sau nimic): nu exista rezumat
+ * events, alertedDays }. `alertedDays` = zilele din alerta, pentru src/alerts.js. `messages` = doar alerta pentru zile mai devreme (sau nimic): nu exista rezumat
  * zilnic, mesaj de pornire, de limita ASP sau de esec.
  * La prima RateLimitError opreste bucla -- restul categoriilor ar primi acelasi 429.
  *
@@ -57,6 +57,7 @@ export async function checkPerson({ person, state, now = new Date(), cache, cate
   }
 
   const messages = [];
+  let alertedDays = [];
 
   // Categoriile dezactivate nu se mai citesc, deci le uitam din state: la reactivare, prima citire
   // e un baseline silentios, nu o comparatie cu date vechi (alerte "record" false). Se face si
@@ -84,9 +85,11 @@ export async function checkPerson({ person, state, now = new Date(), cache, cate
     // Actualizat 01.12.2026: NICIUN caz nu mai alerteaza zile noi mai tarzii, nici cu fereastra
     // ("Pana la" / "Ultimul examen"). Cu fereastra, recordul se masoara in interiorul ei (computeDiff
     // primeste `inWindow`): alerta = o zi mai devreme decat cea mai apropiata zi rezervabila stiuta.
-    const alertMsg = buildAlertMessage(applyPrefsToEvents(prefs, { earlierDays, newLaterDays: [] }));
+    const alerted = applyPrefsToEvents(prefs, { earlierDays, newLaterDays: [] });
+    alertedDays = alerted.earlierDays;
+    const alertMsg = buildAlertMessage(alerted);
     if (alertMsg) messages.push(alertMsg);
   }
 
-  return { nextState, messages, categoryResults, errors, rateLimit, attempted, events };
+  return { nextState, messages, categoryResults, errors, rateLimit, attempted, events, alertedDays };
 }

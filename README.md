@@ -20,10 +20,11 @@ când contează: **când poți programa mai devreme decât înainte**.
   practicul pe 3 filiale din Chișinău (Rădăuțanu, Calea Ieșilor, Salcâmilor), cutie manuală sau
   automată (la alegere în `/setari`).
 - **Alertă 🔥 doar pentru zile mai devreme** decât cea mai devreme dată cunoscută pe categorie.
-  Zilele noi care apar după ea nu generează mesaje.
+  Zilele noi care apar după ea nu generează mesaje. Când ziua anunțată dispare din calendar, mesajul
+  se editează singur în „s-a ocupat", fără notificare nouă.
 - **Aproape niciun alt mesaj automat:** fără rezumat zilnic, fără mesaje de limită ASP. O singură
-  excepție: dacă 3 ore la rând nu se poate citi nicio categorie, proprietarul primește un mesaj (o
-  dată per oprire), ca tăcerea să nu pară „nu sunt locuri".
+  excepție: dacă 45 de minute la rând nu se poate citi nicio categorie, proprietarul primește un mesaj
+  (o dată per oprire), ca tăcerea să nu pară „nu sunt locuri", și încă unul la revenire.
 - **„✅ Am programat”:** buton sub fiecare alertă. Oprește alertele și cererile ASP automate, până
   apeși „Pornește alertele” (în răspuns sau în `/setari`).
 - **Cadența la vedere:** `/setari` arată cam la cât timp se face verificarea automată.
@@ -182,7 +183,8 @@ salvate devin ilizibile și invitații trebuie să se reînregistreze.
 ```
 src/
 ├─ index.js         verificarea periodică a proprietarului (alertă, limita ASP)
-├─ health.js        mesajul „nu pot citi calendarul"
+├─ health.js        mesajele „nu pot citi calendarul" și „văd din nou"
+├─ alerts.js        editează alertele vechi când ziua s-a ocupat
 ├─ check.js         verificarea unei persoane: fetch + diff + mesaje (comun proprietar/invitați)
 ├─ guests.js        notificările automate ale invitaților
 ├─ asp.js           clientul API ASP (cu retry, timeout, fără retry la 429)
@@ -227,7 +229,7 @@ trec: altfel Vercel sare peste deploy, iar bucla rămâne pe ultimul commit bun.
 - Doar Chișinău și categoria B.
 - Cadența e limitată de cota zilnică ASP per IDNP, nu de infrastructură.
 - API-ul ASP nu e public documentat: dacă portalul își schimbă structura, rulările eșuează
-  (vizibil în `/status` și în Actions), iar după 3 ore proprietarul primește un mesaj pe Telegram.
+  (vizibil în `/status` și în Actions), iar după 45 de minute proprietarul primește un mesaj pe Telegram.
 - GitHub poate anula joburile; lanțul se reia din cron-ul de siguranță, cu o pauză de cel mult
   câteva ore.
 

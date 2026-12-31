@@ -102,3 +102,17 @@ test('watchdog: alerta si revenirea chiar ajung pe Telegram', async () => {
   assert.equal(sentTo(OWNER_ID).length, 2);
   assert.deepEqual(invalidMessages, []);
 });
+
+test('invitat: alerta veche se editeaza cand ziua s-a ocupat, cu optiunea de oprire', async () => {
+  fake.respond = respond(200);
+  await runGuests({ telegram, now });
+  assert.equal((await userStore.getGuestState(GUEST)).alerts.length, 1);
+  fake.respond = (href, method) => (href.endsWith('/qmatic/dates') ? new Response('[]') : respond(200)(href, method));
+  await runGuests({ telegram, now: minutes(60) });
+  const edits = calls.filter((c) => c.method === 'editMessageText');
+  assert.equal(edits.length, 1);
+  assert.match(edits[0].body.text, /notificari/);
+  assert.equal(sentTo(GUEST).length, 1);
+  assert.deepEqual((await userStore.getGuestState(GUEST)).alerts, []);
+  assert.deepEqual(invalidMessages, []);
+});
