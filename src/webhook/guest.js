@@ -1,7 +1,7 @@
 // Orice alt chat: cerere de acces, plata, acord, inregistrare si comenzile invitatilor.
 
 import {
-  UNAVAILABLE_MESSAGE,
+  guestLang,
   replyTo,
   logUser,
   commandLabel,
@@ -10,7 +10,7 @@ import {
   displayIdentity,
 } from './reply.js';
 import { runUserLiveCheck } from './live-check.js';
-import { sendSettings, PREF_DATE_STEPS, handlePrefDate } from './settings.js';
+import { sendSettings, sendLanguagePicker, PREF_DATE_STEPS, handlePrefDate } from './settings.js';
 import { TRIGGER_COMMANDS } from '../live.js';
 import {
   sendTelegramMessage,
@@ -20,39 +20,30 @@ import {
   REGISTERED_KEYBOARD,
   REGISTER_KEYBOARD,
 } from '../telegram.js';
-import { escapeMarkdownV2 } from '../format.js';
+import { tm } from '../format.js';
+import { LANGUAGE_COMMANDS } from '../i18n.js';
 import { SETTINGS_COMMAND } from '../prefs.js';
 import {
   PAID_COMMAND,
   isPaywallEnabled,
   buildPaymentInstructionsMessage,
-  PAYMENT_PROOF_RECEIVED_MESSAGE,
-  PAYMENT_PENDING_MESSAGE,
-  PAYMENT_DENIED_MESSAGE,
 } from '../payment.js';
 import {
   PRIVACY_COMMAND,
   hasValidConsent,
   buildPrivacyText,
   buildConsentPrompt,
-  CONSENT_KEYBOARD,
+  consentKeyboard,
 } from '../consent.js';
 import {
   REGISTER_COMMANDS,
   DELETE_COMMAND,
-  DELETE_CONFIRM_PROMPT,
-  DELETE_CONFIRM_KEYBOARD,
+  deleteConfirmKeyboard,
   HELP_COMMAND,
   NOTIFY_COMMAND,
-  NOTIFY_ON_MESSAGE,
-  NOTIFY_OFF_MESSAGE,
-  NOTIFY_NEEDS_REGISTRATION_MESSAGE,
   startRegistrationPrompt,
   advanceRegistration,
   buildHelpMessage,
-  ACCESS_PENDING_MESSAGE,
-  ACCESS_DENIED_MESSAGE,
-  ACCESS_REQUESTED_MESSAGE,
   formatAccessRequestText,
 } from '../registration.js';
 import {
@@ -69,8 +60,8 @@ import {
   getConsent,
 } from '../userStore.js';
 
-// 13 cifre (IDNP) sau litere + cifre (seria buletinului).
-const LOOKS_PERSONAL = /^(\d{13}|[a-z]{1,2}\d{6,9})$/i;
+// 13 cifre (IDNP) sau litere (si chirilice) + cifre (seria buletinului).
+const LOOKS_PERSONAL = /^(\d{13}|[a-zа-я]{1,2}\d{6,9})$/i;
 
 /** Sterge din chat mesajul in care userul si-a scris datele. Best-effort. */
 async function scrubMessage(botToken, chatId, messageId) {
@@ -87,12 +78,12 @@ async function scrubMessage(botToken, chatId, messageId) {
  * (poza/document) sau scrie /platit, cererea devine `pending` si proprietarul primeste dovada
  * + butoanele Aproba/Respinge. Un chat respins (plata neconfirmata) poate retrimite dovada.
  */
-async function handleUnpaidGuest(cfg, message, text, access) {
+async function handleUnpaidGuest(cfg, message, text, access, lang) {
   const { botToken, chatId: ownerId } = cfg.telegram;
   const chatId = message.chat.id;
 
   if (access?.status === 'pending') {
-    await replyTo(botToken, chatId, PAYMENT_PENDING_MESSAGE, REGISTER_KEYBOARD);
+    await replyTo(botToken, chatId, tm(lang, 'payPending'), REGISTER_KEYBOARD);
     return;
   }
 
@@ -103,18 +94,18 @@ async function handleUnpaidGuest(cfg, message, text, access) {
       await requestAccessIfNew(chatId, meta, 'unpaid');
     } catch (err) {
       console.error('Eroare la crearea cererii de acces:', err.message);
-      await replyTo(botToken, chatId, UNAVAILABLE_MESSAGE, REGISTER_KEYBOARD);
+      await replyTo(botToken, chatId, tm(lang, 'unavailable'), REGISTER_KEYBOARD);
       return;
     }
-    await replyTo(botToken, chatId, buildPaymentInstructionsMessage(), REGISTER_KEYBOARD);
+    await replyTo(botToken, chatId, buildPaymentInstructionsMessage(lang), REGISTER_KEYBOARD);
     return;
   }
 
   // `unpaid` sau `denied`.
   const hasFile = Boolean(message.photo || message.document);
   if (!hasFile && text !== PAID_COMMAND) {
-    if (access.status === 'denied') await replyTo(botToken, chatId, PAYMENT_DENIED_MESSAGE, REGISTER_KEYBOARD);
-    await replyTo(botToken, chatId, buildPaymentInstructionsMessage(), REGISTER_KEYBOARD);
+    if (access.status === 'denied') await replyTo(botToken, chatId, tm(lang, 'payDenied'), REGISTER_KEYBOARD);
+    await replyTo(botToken, chatId, buildPaymentInstructionsMessage(lang), REGISTER_KEYBOARD);
     return;
   }
 
@@ -122,7 +113,7 @@ async function handleUnpaidGuest(cfg, message, text, access) {
     await setAccessStatus(chatId, 'pending');
   } catch (err) {
     console.error('Eroare la marcarea platii:', err.message);
-    await replyTo(botToken, chatId, UNAVAILABLE_MESSAGE, REGISTER_KEYBOARD);
+    await replyTo(botToken, chatId, tm(lang, 'unavailable'), REGISTER_KEYBOARD);
     return;
   }
   logUser(chatId, 'payment_submitted', `proof=${hasFile ? 'file' : 'claim'}`);
@@ -137,7 +128,7 @@ async function handleUnpaidGuest(cfg, message, text, access) {
     // Userul e deja `pending`: proprietarul o regaseste cu butoane in /cereri.
     console.error('Eroare la notificarea proprietarului:', err.message);
   }
-  await replyTo(botToken, chatId, PAYMENT_PROOF_RECEIVED_MESSAGE, REGISTER_KEYBOARD);
+  await replyTo(botToken, chatId, tm(lang, 'payPending'), REGISTER_KEYBOARD);
 }
 
 export async function handleGuestMessage(cfg, message, rawText, text) {
@@ -157,6 +148,10 @@ export async function handleGuestMessage(cfg, message, rawText, text) {
     return;
   }
 
+  const { lang, isNew } = await guestLang(chatId, message.from);
+  if (isNew || LANGUAGE_COMMANDS.has(text)) await sendLanguagePicker(botToken, chatId);
+  if (LANGUAGE_COMMANDS.has(text)) return;
+
   // /help si /sterge raman disponibile oricui, indiferent de starea de acces -- iesirea
   // din confuzie, respectiv dreptul de a-si sterge datele, nu trebuie sa astepte aprobare.
   if (text === HELP_COMMAND) {
@@ -172,20 +167,20 @@ export async function handleGuestMessage(cfg, message, rawText, text) {
       console.error('Eroare la citirea starii pentru /help:', err.message);
     }
     const keyboard = hasPerson ? REGISTERED_KEYBOARD : REGISTER_KEYBOARD;
-    await replyTo(botToken, chatId, buildHelpMessage({ isOwner: false, hasPerson, needsApproval }), keyboard);
+    await replyTo(botToken, chatId, buildHelpMessage({ isOwner: false, hasPerson, needsApproval, lang }), keyboard);
     return;
   }
 
   // Avizul de confidentialitate se poate citi oricand, fara acces si fara acord.
   if (text === PRIVACY_COMMAND) {
-    await replyTo(botToken, chatId, buildPrivacyText(), await guestKeyboardFor(chatId));
+    await replyTo(botToken, chatId, buildPrivacyText(lang), await guestKeyboardFor(chatId));
     return;
   }
 
   // /sterge nu mai sterge direct: e un buton din tastatura, un tap gresit n-ar trebui sa
   // distruga datele. Stergerea reala se face in handleDeleteCallback, dupa confirmare.
   if (text === DELETE_COMMAND) {
-    await replyTo(botToken, chatId, DELETE_CONFIRM_PROMPT, DELETE_CONFIRM_KEYBOARD);
+    await replyTo(botToken, chatId, tm(lang, 'deleteConfirm'), deleteConfirmKeyboard(lang));
     return;
   }
 
@@ -199,7 +194,7 @@ export async function handleGuestMessage(cfg, message, rawText, text) {
     access = await getAccess(chatId);
   } catch (err) {
     console.error('Eroare la citirea accesului:', err.message);
-    await replyTo(botToken, chatId, UNAVAILABLE_MESSAGE, REGISTER_KEYBOARD);
+    await replyTo(botToken, chatId, tm(lang, 'unavailable'), REGISTER_KEYBOARD);
     return;
   }
 
@@ -207,15 +202,15 @@ export async function handleGuestMessage(cfg, message, rawText, text) {
 
   if (access?.status !== 'approved') {
     if (isPaywallEnabled()) {
-      await handleUnpaidGuest(cfg, message, text, access);
+      await handleUnpaidGuest(cfg, message, text, access, lang);
       return;
     }
     if (access?.status === 'denied') {
-      await replyTo(botToken, chatId, ACCESS_DENIED_MESSAGE, REGISTER_KEYBOARD);
+      await replyTo(botToken, chatId, tm(lang, 'accessDenied'), REGISTER_KEYBOARD);
       return;
     }
     if (access?.status === 'pending') {
-      await replyTo(botToken, chatId, ACCESS_PENDING_MESSAGE, REGISTER_KEYBOARD);
+      await replyTo(botToken, chatId, tm(lang, 'accessPending'), REGISTER_KEYBOARD);
       return;
     }
 
@@ -227,7 +222,7 @@ export async function handleGuestMessage(cfg, message, rawText, text) {
       created = await requestAccessIfNew(chatId, meta);
     } catch (err) {
       console.error('Eroare la crearea cererii de acces:', err.message);
-      await replyTo(botToken, chatId, UNAVAILABLE_MESSAGE, REGISTER_KEYBOARD);
+      await replyTo(botToken, chatId, tm(lang, 'unavailable'), REGISTER_KEYBOARD);
       return;
     }
     if (created) {
@@ -237,7 +232,7 @@ export async function handleGuestMessage(cfg, message, rawText, text) {
         console.error('Eroare la notificarea proprietarului:', err.message);
       }
     }
-    await replyTo(botToken, chatId, ACCESS_REQUESTED_MESSAGE, REGISTER_KEYBOARD);
+    await replyTo(botToken, chatId, tm(lang, 'accessRequested'), REGISTER_KEYBOARD);
     return;
   }
 
@@ -255,12 +250,12 @@ export async function handleGuestMessage(cfg, message, rawText, text) {
     consent = await getConsent(chatId);
   } catch (err) {
     console.error('Eroare la citirea acordului:', err.message);
-    await replyTo(botToken, chatId, UNAVAILABLE_MESSAGE, REGISTER_KEYBOARD);
+    await replyTo(botToken, chatId, tm(lang, 'unavailable'), REGISTER_KEYBOARD);
     return;
   }
   if (!hasValidConsent(consent)) {
     logUser(chatId, 'consent_prompt');
-    await replyTo(botToken, chatId, buildConsentPrompt(), CONSENT_KEYBOARD);
+    await replyTo(botToken, chatId, buildConsentPrompt(lang), consentKeyboard(lang));
     return;
   }
 
@@ -268,17 +263,17 @@ export async function handleGuestMessage(cfg, message, rawText, text) {
   if (text === NOTIFY_COMMAND) {
     const person = await getPerson(chatId);
     if (!person) {
-      await replyTo(botToken, chatId, NOTIFY_NEEDS_REGISTRATION_MESSAGE, REGISTER_KEYBOARD);
+      await replyTo(botToken, chatId, tm(lang, 'needsRegistration'), REGISTER_KEYBOARD);
       return;
     }
     const nowEnabled = !(await isNotifyEnabled(chatId));
     await setNotifyEnabled(chatId, nowEnabled);
-    await replyTo(botToken, chatId, nowEnabled ? NOTIFY_ON_MESSAGE : NOTIFY_OFF_MESSAGE, REGISTERED_KEYBOARD);
+    await replyTo(botToken, chatId, tm(lang, nowEnabled ? 'notifyOn' : 'notifyOff'), REGISTERED_KEYBOARD);
     return;
   }
 
   if (text === SETTINGS_COMMAND) {
-    await sendSettings(botToken, chatId, await guestKeyboardFor(chatId));
+    await sendSettings(botToken, chatId, await guestKeyboardFor(chatId), lang);
     return;
   }
 
@@ -290,11 +285,11 @@ export async function handleGuestMessage(cfg, message, rawText, text) {
   // cererea (handlePrefDate intoarce false) si trece mai departe ca o comanda obisnuita.
   if ((pending?.step ?? '') in PREF_DATE_STEPS) {
     const person = await getPerson(chatId);
-    if (await handlePrefDate(botToken, chatId, pending.step, rawText, person ? REGISTERED_KEYBOARD : REGISTER_KEYBOARD)) return;
+    if (await handlePrefDate(botToken, chatId, pending.step, rawText, person ? REGISTERED_KEYBOARD : REGISTER_KEYBOARD, lang)) return;
     pending = null;
   }
   if (pending) {
-    const result = advanceRegistration(pending, rawText);
+    const result = advanceRegistration(pending, rawText, lang);
     if (result.cancelled) {
       await clearPendingRegistration(chatId);
       await replyTo(botToken, chatId, result.reply, REGISTER_KEYBOARD);
@@ -316,7 +311,7 @@ export async function handleGuestMessage(cfg, message, rawText, text) {
   }
 
   if (REGISTER_COMMANDS.has(text)) {
-    const { pending: newPending, reply } = startRegistrationPrompt();
+    const { pending: newPending, reply } = startRegistrationPrompt(lang);
     await setPendingRegistration(chatId, newPending);
     await replyTo(botToken, chatId, reply, REGISTER_KEYBOARD);
     return;
@@ -325,9 +320,9 @@ export async function handleGuestMessage(cfg, message, rawText, text) {
   if (TRIGGER_COMMANDS.has(text)) {
     const person = await getPerson(chatId);
     if (person) {
-      await runUserLiveCheck(botToken, chatId, person, REGISTERED_KEYBOARD);
+      await runUserLiveCheck(botToken, chatId, person, REGISTERED_KEYBOARD, lang);
     } else {
-      const { pending: newPending, reply } = startRegistrationPrompt();
+      const { pending: newPending, reply } = startRegistrationPrompt(lang);
       await setPendingRegistration(chatId, newPending);
       await replyTo(botToken, chatId, reply, REGISTER_KEYBOARD);
     }
@@ -336,14 +331,7 @@ export async function handleGuestMessage(cfg, message, rawText, text) {
 
   if (scrubbed) {
     logUser(chatId, 'scrubbed');
-    await replyTo(
-      botToken,
-      chatId,
-      escapeMarkdownV2(
-        'Am șters mesajul, pentru că părea să conțină date personale. Nu era nicio înregistrare în curs (expiră după 10 minute). Scrie /inregistrare ca să începi din nou.',
-      ),
-      await guestKeyboardFor(chatId),
-    );
+    await replyTo(botToken, chatId, tm(lang, 'scrubbed'), await guestKeyboardFor(chatId));
     return;
   }
 

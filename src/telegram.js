@@ -2,6 +2,7 @@
 
 import { splitMessage } from './format.js';
 import { ASP_BOOKING_URL } from './config.js';
+import { DEFAULT_LANG, t } from './i18n.js';
 
 // Tastaturi persistente (reply keyboard, NU inline) atasate la mesajele trimise de bot --
 // userul apasa un buton in loc sa scrie manual comanda. Textul butonului trebuie sa fie
@@ -17,40 +18,30 @@ import { ASP_BOOKING_URL } from './config.js';
 //   ACUM_KEYBOARD       -- proprietarul botului (are mereu date, din .env)
 //   REGISTERED_KEYBOARD -- alta persoana care si-a salvat deja datele
 //   REGISTER_KEYBOARD   -- alta persoana necunoscuta botului
-export const ACUM_KEYBOARD = {
-  keyboard: [
-    [{ text: '/acum' }, { text: '/status' }, { text: '/statistici' }],
-    [{ text: '/setari' }, { text: '/cereri' }, { text: '/help' }],
-  ],
+// Doar comenzile de zi cu zi; restul sunt in meniul Telegram si in /help.
+const replyKeyboard = (...commands) => ({
+  keyboard: [commands.map((text) => ({ text }))],
   resize_keyboard: true,
   is_persistent: true,
-};
+});
 
-export const REGISTERED_KEYBOARD = {
-  keyboard: [
-    [{ text: '/acum' }, { text: '/setari' }],
-    [{ text: '/notificari' }, { text: '/sterge' }],
-    [{ text: '/confidentialitate' }, { text: '/help' }],
-  ],
-  resize_keyboard: true,
-  is_persistent: true,
-};
-
-export const REGISTER_KEYBOARD = {
-  keyboard: [[{ text: '/inregistrare' }, { text: '/confidentialitate' }, { text: '/help' }]],
-  resize_keyboard: true,
-  is_persistent: true,
-};
+export const ACUM_KEYBOARD = replyKeyboard('/acum', '/setari', '/status', '/help');
+export const REGISTERED_KEYBOARD = replyKeyboard('/acum', '/setari', '/help');
+export const REGISTER_KEYBOARD = replyKeyboard('/inregistrare', '/help');
 
 // Buton INLINE cu link direct la pagina de programare ASP -- atasat alertelor/rezumatelor cu
 // date (nu si mesajelor de limita/eroare, unde n-ar ajuta). Tastatura persistenta de mai sus
 // ramane in chat: un reply_markup inline pe un mesaj nu o inlocuieste.
-export const BOOKING_KEYBOARD = {
-  inline_keyboard: [
-    [{ text: '🗓 Programează-te pe ASP', url: ASP_BOOKING_URL }],
-    [{ text: '✅ Am programat', callback_data: 'booked' }],
-  ],
-};
+export function bookingKeyboard(lang = DEFAULT_LANG) {
+  return {
+    inline_keyboard: [
+      [
+        { text: t(lang, 'btnBook'), url: ASP_BOOKING_URL },
+        { text: t(lang, 'btnBooked'), callback_data: 'booked' },
+      ],
+    ],
+  };
+}
 
 // Fara timeout, un singur apel agatat tinea pe loc bucla din CI sau toata rularea invitatilor.
 const TELEGRAM_TIMEOUT_MS = 10_000;
@@ -172,8 +163,13 @@ export async function getTelegramUpdates({ botToken }, offset) {
  * campul de text) -- apel unic, nu trebuie rulat la fiecare mesaj/deploy, doar cand se
  * schimba lista de comenzi. `scope` optional -- `{ type: 'chat', chat_id }` seteaza o
  * lista diferita doar pentru un chat anume (proprietarul vede mai putine comenzi decat
- * restul lumii, vezi scripts/set-commands.mjs).
+ * restul lumii, vezi scripts/set-commands.mjs). `languageCode` optional -- lista pentru cei cu Telegram
+ * in limba respectiva.
  */
-export async function setMyCommands(botToken, commands, scope) {
-  await callTelegram(botToken, 'setMyCommands', scope ? { commands, scope } : { commands });
+export async function setMyCommands(botToken, commands, scope, languageCode) {
+  await callTelegram(botToken, 'setMyCommands', {
+    commands,
+    ...(scope ? { scope } : {}),
+    ...(languageCode ? { language_code: languageCode } : {}),
+  });
 }

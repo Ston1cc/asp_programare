@@ -91,7 +91,7 @@ test('limita 429 a checker-ului ajunge la /acum: zero cereri ASP', async () => {
     body: { message: { message_id: 1, chat: { id: OWNER_ID, type: 'private' }, text: '/acum' } },
   });
   assert.equal(aspCalls().length, 0);
-  assert.match(sentTo(OWNER_ID)[0].body.text, /ASP a limitat/);
+  assert.match(sentTo(OWNER_ID)[0].body.text, /Limita zilnică ASP/);
 });
 
 test('watchdog: alerta si revenirea chiar ajung pe Telegram', async () => {

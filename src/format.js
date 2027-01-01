@@ -1,15 +1,13 @@
 // Formatare mesaje Telegram (MarkdownV2) + utilitare de date in fusul Europe/Chisinau.
 
 import { CITY_NAME } from './config.js';
+import { DEFAULT_LANG, DAY_NAMES, MONTH_NAMES as MONTHS, categoryLabel, countLabel, t } from './i18n.js';
 
 const TIMEZONE = 'Europe/Chisinau';
 const TELEGRAM_MAX_LEN = 4096;
 
-const DAY_NAMES = ['Dum', 'Lun', 'Mar', 'Mie', 'Joi', 'Vin', 'Sâm'];
-const MONTH_NAMES = [
-  'ian', 'feb', 'mar', 'apr', 'mai', 'iun',
-  'iul', 'aug', 'sept', 'oct', 'noi', 'dec',
-];
+// Constructorii nefolositi de mai jos (rezumat zilnic, limita ASP) au ramas doar in romana.
+const MONTH_NAMES = MONTHS.ro;
 
 // MarkdownV2 cere escape pe orice caracter din lista de mai jos, oriunde apare in text
 // (nu doar in markup) -- altfel Telegram raspunde 400 Bad Request. Numele locatiei
@@ -18,6 +16,11 @@ const MARKDOWN_V2_SPECIAL = /[_*[\]()~`>#+\-=|{}.!\\]/g;
 
 export function escapeMarkdownV2(text) {
   return String(text).replace(MARKDOWN_V2_SPECIAL, (ch) => `\\${ch}`);
+}
+
+/** Textul din i18n.js in limba `lang`, escapat pentru MarkdownV2. */
+export function tm(lang, key, ...args) {
+  return escapeMarkdownV2(t(lang, key, ...args));
 }
 
 /** Returneaza { year, month, day, hour, minute } pentru "now" in Europe/Chisinau. */
@@ -65,16 +68,16 @@ function dayOfWeek(dateStr) {
   return new Date(Date.UTC(y, m - 1, d)).getUTCDay();
 }
 
-/** "2026-10-15" -> "Joi 15 oct". */
-export function formatDateHuman(dateStr) {
+/** "2026-10-15" -> "Joi 15 oct" / "Чт 15 окт" / "Thu 15 Oct". */
+export function formatDateHuman(dateStr, lang = DEFAULT_LANG) {
   const { m, d } = dateParts(dateStr);
-  return `${DAY_NAMES[dayOfWeek(dateStr)]} ${d} ${MONTH_NAMES[m - 1]}`;
+  return `${DAY_NAMES[lang][dayOfWeek(dateStr)]} ${d} ${MONTHS[lang][m - 1]}`;
 }
 
 /** "2026-10-15" -> "Joi 15.10" -- format compact, folosit in tabelul monospace. */
 export function formatDateCompact(dateStr) {
   const { m, d } = dateParts(dateStr);
-  return `${DAY_NAMES[dayOfWeek(dateStr)]} ${String(d).padStart(2, '0')}.${String(m).padStart(2, '0')}`;
+  return `${DAY_NAMES.ro[dayOfWeek(dateStr)]} ${String(d).padStart(2, '0')}.${String(m).padStart(2, '0')}`;
 }
 
 /** Numar de zile calendaristice intre "azi" (Europe/Chisinau) si dateStr. */
@@ -208,11 +211,9 @@ function buildClosestDatesLines(groups, now) {
 //
 // Un singur format de linie, mereu -- indiferent daca obisnuit si urgent cad pe aceeasi
 // zi, pe zile diferite, sau daca unul dintre ei n-are nicio zi libera. O versiune mai
-// veche colapsa cele doua variante intr-un rand comun cand coincideau, si le compara pe
-// un rand separat, fara zile-pana-la/locuri, cand divergeau -- trei forme diferite de
-// citit in acelasi mesaj (semnalat de user dupa un audit de securitate care a atins si
-// codul asta). Acum fiecare varianta (obisnuit/urgent) e mereu propriul rand, cu aceeasi
-// structura: `eticheta: **data** · peste N zile · X locuri` (sau "fără zile libere").
+// veche colapsa cele doua variante intr-un rand comun cand coincideau si le compara altfel cand
+// divergeau -- trei forme diferite de citit in acelasi mesaj. Acum fiecare varianta e mereu propriul
+// rand, cu aceeasi structura: `eticheta: **data** · X locuri` (sau "fără locuri").
 // Locatia (doar pentru practic) e mereu un rand-antet separat, bold, niciodata inline pe
 // randul unei variante -- elimina ambiguitatea "de ce apare uneori pe randul datei, alteori
 // deasupra". Zilele cu putine locuri primesc un semnal ⚠️, ca sa sara in ochi fara sa cauti
@@ -220,37 +221,28 @@ function buildClosestDatesLines(groups, now) {
 
 const LOW_SLOTS_THRESHOLD = 2;
 
-function slotsWithWarning(timeSlots) {
-  const label = plainSlotsLabel(timeSlots);
-  return timeSlots != null && timeSlots <= LOW_SLOTS_THRESHOLD ? `⚠️ ${label}` : label;
+/** " · 3 locuri" (⚠️ cand sunt putine), sau nimic cand ASP nu afiseaza numarul. */
+function slotsSuffix(timeSlots, lang, { warn = false } = {}) {
+  if (timeSlots == null) return '';
+  return escapeMarkdownV2(` · ${warn && timeSlots <= LOW_SLOTS_THRESHOLD ? '⚠️ ' : ''}${countLabel(lang, timeSlots, 'slot')}`);
 }
 
 /** O linie completa pentru o singura varianta (obisnuit SAU urgent) -- vezi comentariul de mai sus. */
-function liveVariantLine(label, entry, now) {
-  const labelText = escapeMarkdownV2(`${label}:`);
-  if (!entry) {
-    return `${labelText} ${escapeMarkdownV2('fără zile libere')}`;
-  }
-  const parts = [
-    `*${escapeMarkdownV2(formatDateHuman(entry.date))}*`,
-    escapeMarkdownV2(`peste ${daysWord(daysUntil(entry.date, now))}`),
-    slotsWithWarning(entry.timeSlots),
-  ];
-  return `${labelText} ${parts.join(' · ')}`;
+function liveVariantLine(labelKey, entry, lang) {
+  const value = entry
+    ? `*${escapeMarkdownV2(formatDateHuman(entry.date, lang))}*${slotsSuffix(entry.timeSlots, lang, { warn: true })}`
+    : tm(lang, 'noFreeDays');
+  return `${tm(lang, labelKey)}: ${value}`;
 }
 
-function liveGroupLines(g, now, { withLocation }) {
-  const obisnuitFirst = g.obisnuit ? sortByDate(g.obisnuit.dates)[0] ?? null : null;
-  const urgentFirst = g.urgent ? sortByDate(g.urgent.dates)[0] ?? null : null;
-
+function liveGroupLines(g, lang, { withLocation }) {
   const lines = [];
   if (withLocation) lines.push(`*${escapeMarkdownV2(g.locationShort)}*`);
-  const indent = withLocation ? '   ' : '';
   // Randul apare doar daca varianta a fost citita cu succes de data asta (g.obisnuit/
-  // g.urgent) -- o citire esuata nu genereaza un rand fals "fără zile libere", ci lipseste
-  // complet (avertismentul agregat "N/8 categorii n-au putut fi citite" acopera cazul).
-  if (g.obisnuit) lines.push(`${indent}${liveVariantLine('obișnuit', obisnuitFirst, now)}`);
-  if (g.urgent) lines.push(`${indent}${liveVariantLine('urgent', urgentFirst, now)}`);
+  // g.urgent) -- o citire esuata nu genereaza un rand fals "fără locuri", ci lipseste
+  // complet (avertismentul agregat "N/8 necitite" acopera cazul).
+  if (g.obisnuit) lines.push(liveVariantLine('regularLabel', sortByDate(g.obisnuit.dates)[0], lang));
+  if (g.urgent) lines.push(liveVariantLine('urgentLabel', sortByDate(g.urgent.dates)[0], lang));
   return lines;
 }
 
@@ -261,7 +253,7 @@ function earliestOverall(g) {
   return a ?? b ?? '9999-99-99';
 }
 
-function buildLiveClosestLines(groups, now) {
+function buildLiveClosestLines(groups, lang) {
   const lines = [];
   const teoretic = groups.filter((g) => g.examType === 'teoretic');
   const practic = groups
@@ -269,19 +261,13 @@ function buildLiveClosestLines(groups, now) {
     .sort((a, b) => earliestOverall(a).localeCompare(earliestOverall(b)));
 
   if (teoretic.length > 0) {
-    lines.push(`📗 *${escapeMarkdownV2('Teoretic')}*`);
-    for (const g of teoretic) {
-      lines.push(...liveGroupLines(g, now, { withLocation: false }));
-      lines.push('');
-    }
+    lines.push(`📗 *${tm(lang, 'theory')}*`);
+    for (const g of teoretic) lines.push(...liveGroupLines(g, lang, { withLocation: false }), '');
   }
   if (practic.length > 0) {
-    const title = practic[0].gearbox === 'automata' ? 'Practic · cutie automată' : 'Practic · cutie mecanică';
-    lines.push(`🚦 *${escapeMarkdownV2(title)}*`);
-    for (const g of practic) {
-      lines.push(...liveGroupLines(g, now, { withLocation: true }));
-      lines.push('');
-    }
+    const gearbox = practic[0].gearbox === 'automata' ? ` · ${tm(lang, 'automatic')}` : '';
+    lines.push(`🚦 *${tm(lang, 'practical')}${gearbox}*`);
+    for (const g of practic) lines.push(...liveGroupLines(g, lang, { withLocation: true }), '');
   }
   return lines;
 }
@@ -362,56 +348,23 @@ export function buildPracticTable(practicGroups) {
  * care exista monitorul. newLaterDays (zile noi, dar nu recorduri) apar dedesubt, separate
  * printr-un divider, ca sa nu se piarda in aceeasi masa de text.
  */
-export function buildAlertMessage({ earlierDays, newLaterDays }) {
-  if (earlierDays.length === 0 && newLaterDays.length === 0) return null;
+export function buildAlertMessage({ earlierDays }, lang = DEFAULT_LANG) {
+  if (earlierDays.length === 0) return null;
 
-  const lines = [];
-
-  if (earlierDays.length > 0) {
-    // `gone` = mesaj editat dupa ce ziua a disparut (src/alerts.js).
-    const allGone = earlierDays.every((ev) => ev.gone);
-    lines.push(allGone ? `⌛ *${escapeMarkdownV2('Ziua s-a ocupat')}*` : `🔥 *${escapeMarkdownV2('S-a deschis o zi mai devreme!')}*`);
-    lines.push(`📍 ${escapeMarkdownV2(CITY_NAME)}`);
-    lines.push('');
-    for (const ev of earlierDays) {
-      lines.push(`${ev.category.emoji} *${escapeMarkdownV2(ev.category.label)}*`);
-      lines.push(
-        `   ${escapeMarkdownV2(formatDateHuman(ev.newDate))} ${escapeMarkdownV2(ev.gone ? '— ❌ s-a ocupat' : slotsLabel(ev.newTimeSlots))}`,
-      );
-      if (ev.gone) {
-        lines.push('');
-        continue;
-      }
-      if (ev.prevDate) {
-        const gained = daysUntil(ev.prevDate) - daysUntil(ev.newDate);
-        lines.push(escapeMarkdownV2(`   ↳ era ${formatDateHuman(ev.prevDate)} · cu ${daysWord(gained)} mai devreme`));
-      } else {
-        lines.push(escapeMarkdownV2('   ↳ înainte nu erau zile libere'));
-      }
-      lines.push('');
+  // `gone` = mesaj editat dupa ce ziua a disparut (src/alerts.js).
+  const allGone = earlierDays.every((ev) => ev.gone);
+  const lines = [allGone ? `⌛ *${tm(lang, 'alertGoneTitle')}*` : `🔥 *${tm(lang, 'alertTitle')}*`];
+  for (const ev of earlierDays) {
+    const day = `*${escapeMarkdownV2(formatDateHuman(ev.newDate, lang))}*`;
+    lines.push('', escapeMarkdownV2(categoryLabel(ev.category, lang)));
+    if (ev.gone) {
+      lines.push(`❌ ${day}`);
+      continue;
     }
+    const was = ev.prevDate ? ` ${escapeMarkdownV2(`(${t(lang, 'alertWas', formatDateHuman(ev.prevDate, lang))})`)}` : '';
+    lines.push(`${day}${slotsSuffix(ev.newTimeSlots, lang)}${was}`);
   }
-
-  if (newLaterDays.length > 0) {
-    if (earlierDays.length > 0) {
-      lines.push(escapeMarkdownV2(DIVIDER));
-      lines.push('*Alte zile noi \\(nu sunt cele mai devreme\\):*');
-    } else {
-      lines.push(`🚗 *Zile noi*`);
-      lines.push(`📍 ${escapeMarkdownV2(CITY_NAME)}`);
-    }
-    lines.push('');
-    const byCategory = groupBy(newLaterDays, (d) => d.category.key);
-    for (const [, items] of byCategory) {
-      const { category } = items[0];
-      lines.push(`${category.emoji} *${escapeMarkdownV2(category.label)}*`);
-      for (const item of items) {
-        lines.push(`  • ${escapeMarkdownV2(formatDateHuman(item.date))} ${escapeMarkdownV2(slotsLabel(item.timeSlots))}`);
-      }
-    }
-  }
-
-  return lines.join('\n').trim();
+  return lines.join('\n');
 }
 
 /**
@@ -472,17 +425,15 @@ export function buildHeartbeatMessage({ categoryResults, now = new Date(), title
  * "cele mai apropiate date" (nu toata lista/tabelul) ca raspunsul sa fie scurt si citit
  * rapid pe telefon; detaliul complet oricum vine automat la heartbeat-ul zilnic.
  */
-export function buildLiveNowMessage({ categoryResults, now = new Date() }) {
-  const groups = groupCategoryResults(categoryResults);
-  const { day, month, hour, minute } = getLocalParts(now);
-  const timeText = `verificat ${Number(day)} ${MONTH_NAMES[Number(month) - 1]}, ${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
-
-  const lines = [];
-  lines.push(`🔴 *${escapeMarkdownV2(`LIVE · ${timeText}`)}*`);
-  lines.push(`📍 ${escapeMarkdownV2(CITY_NAME)}`);
-  lines.push('');
-  lines.push(...buildLiveClosestLines(groups, now));
-  return lines.join('\n').trim();
+export function buildLiveNowMessage({ categoryResults, now = new Date(), lang = DEFAULT_LANG, note = '' }) {
+  const { hour, minute } = getLocalParts(now);
+  const time = `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+  return [
+    `🔴 *LIVE ${time}*`,
+    ...(note ? [note] : []),
+    '',
+    ...buildLiveClosestLines(groupCategoryResults(categoryResults), lang),
+  ].join('\n').trim();
 }
 
 export function buildFailureMessage(errorsByCategory) {
@@ -499,11 +450,11 @@ export function buildFailureMessage(errorsByCategory) {
 // `until` vine din Retry-After-ul ASP (23:59:59 UTC) -- rotunjit in sus cu 1s, ca sa afisam
 // ora reala de reset (00:00 UTC = 03:00 Chisinau vara), nu "02:59". "(mâine)" cand ziua
 // locala difera de azi, ca sa nu para ca limita expira in urma.
-export function formatBlockUntil(until, now) {
+export function formatBlockUntil(until, now, lang = DEFAULT_LANG) {
   const reset = new Date(until.getTime() + 1000);
   const { hour, minute } = getLocalParts(reset);
   const hhmm = `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
-  return getLocalDateString(reset) === getLocalDateString(now) ? hhmm : `${hhmm} (mâine)`;
+  return getLocalDateString(reset) === getLocalDateString(now) ? hhmm : `${hhmm} ${t(lang, 'tomorrow')}`;
 }
 
 /** Trimis o singura data, cand checker-ul periodic intra in blocare (ASP a dat 429). */
@@ -529,12 +480,8 @@ export function buildBackupSwitchMessage({ until, countToday, now = new Date() }
 }
 
 /** Raspuns la /acum cat timp IDNP-ul e blocat -- zero cereri ASP. */
-export function buildAspBlockedMessage({ until, now = new Date() }) {
-  return [
-    '⏸️ *ASP a limitat verificările*',
-    '',
-    escapeMarkdownV2(`Limită zilnică pentru datele tale. Încearcă din nou după ${formatBlockUntil(until, now)}.`),
-  ].join('\n');
+export function buildAspBlockedMessage({ until, now = new Date(), lang = DEFAULT_LANG }) {
+  return tm(lang, 'aspLimited', formatBlockUntil(until, now, lang));
 }
 
 /** Sparge un mesaj lung pe granite de linie, sub limita Telegram. */
@@ -554,14 +501,4 @@ export function splitMessage(text, maxLen = TELEGRAM_MAX_LEN) {
   }
   if (current) chunks.push(current);
   return chunks;
-}
-
-function groupBy(items, keyFn) {
-  const map = new Map();
-  for (const item of items) {
-    const key = keyFn(item);
-    if (!map.has(key)) map.set(key, []);
-    map.get(key).push(item);
-  }
-  return map;
 }

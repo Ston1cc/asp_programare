@@ -161,7 +161,7 @@ test('buton vechi (answerCallbackQuery da 400): solicitantul e anuntat oricum', 
   fake.respond = (href, method) =>
     method === 'answerCallbackQuery' ? new Response('{"description":"query is too old"}', { status: 400 }) : undefined;
   await press(OWNER_ID, `approve:${STRANGER}`);
-  assert.match(lastTo(STRANGER), /Ai fost aprobat/);
+  assert.match(lastTo(STRANGER), /Aprobat/);
 });
 
 test('date scrise dupa expirarea inregistrarii: mesajul e sters, userul afla de ce', async () => {

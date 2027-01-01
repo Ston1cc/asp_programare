@@ -52,72 +52,45 @@ export function summarizePrefs(prefs) {
  * ownerBlockedUntil = Date | null -- blocarea /acum pentru IDNP-ul adminului (getAspBlock)
  */
 export function buildStatusMessage({ now = new Date(), owner, guests, counts, ownerBlockedUntil, prefs }) {
-  const lines = [`📊 *${escapeMarkdownV2('Status')}*`, ''];
+  const lines = [`📊 *${escapeMarkdownV2('Status')}*`];
 
   // --- Checker ---
   if (owner?.lastRun) {
     const last = new Date(owner.lastRun);
     const age = now.getTime() - last.getTime();
-    lines.push(line('⏱', `Checker: ultima rulare ${hhmm(last)} (${agoLabel(age)})`));
+    const cadence = owner.nextIntervalSeconds ? ` · la ~${Math.round(owner.nextIntervalSeconds / 60)} min` : '';
+    lines.push(line('⏱', `${hhmm(last)} (${agoLabel(age)})${cadence}`));
     // Cu cadenta adaptiva intervalul poate ajunge la 30 min: pragul urmeaza intervalul curent.
     const staleAfter = Math.max(STALE_AFTER_MS, (owner.nextIntervalSeconds ?? 0) * 1000 * 2.5);
-    if (age > staleAfter) {
-      lines.push(line('⚠️', `Nu a mai rulat de peste ${Math.round(staleAfter / 60000)} de minute — verifică tab-ul Actions din GitHub: lanțul de joburi s-a putut rupe.`));
-    }
-    if (owner.nextIntervalSeconds) {
-      lines.push(line('⏲', `Cadență: la ~${Math.round(owner.nextIntervalSeconds / 60)} min între verificări${owner.schedule?.active ? ' (adaptivă, vezi /statistici)' : ''}`));
-    }
+    if (age > staleAfter) lines.push(line('⚠️', 'Checker oprit? Verifică Actions.'));
     const count = owner.aspDaily?.count ?? 0;
     const backupCount = owner.aspDailyBackup?.count ?? 0;
-    lines.push(line('🔌', `Cereri ASP azi (UTC): ${count}${backupCount > 0 ? ` + ${backupCount} pe rezervă` : ''}`));
-    const until = owner.rateLimitedUntil ? new Date(owner.rateLimitedUntil) : null;
-    lines.push(
-      until && until > now
-        ? line('🚦', `Limită ASP: ACTIVĂ până la ${formatBlockUntil(until, now)}`)
-        : line('🚦', 'Limită ASP: nu'),
-    );
-    const backupUntil = owner.backupRateLimitedUntil ? new Date(owner.backupRateLimitedUntil) : null;
-    if (backupUntil && backupUntil > now) {
-      lines.push(line('🚦', `Limită ASP pe rezervă: ACTIVĂ până la ${formatBlockUntil(backupUntil, now)}`));
+    lines.push(line('🔌', `Cereri ASP azi: ${count}${backupCount > 0 ? ` + ${backupCount} pe rezervă` : ''}`));
+    // Limitele apar doar cat sunt active.
+    for (const [iso, label] of [[owner.rateLimitedUntil, 'Limită ASP'], [owner.backupRateLimitedUntil, 'Limită ASP pe rezervă']]) {
+      const until = iso ? new Date(iso) : null;
+      if (until && until > now) lines.push(line('🚦', `${label} până la ${formatBlockUntil(until, now)}`));
     }
     // O singura categorie stricata (ex. filiala redenumita de ASP) nu da niciun mesaj automat: se vede aici.
-    if (owner.unread?.length > 0) {
-      lines.push(line('⚠️', `Necitite la ultima verificare: ${owner.unread.join(', ')}`));
-    }
-    if (owner.consecutiveFailures > 0) {
-      lines.push(line('⚠️', `Eșecuri consecutive la citire: ${owner.consecutiveFailures}`));
-    }
+    if (owner.unread?.length > 0) lines.push(line('⚠️', `Necitite: ${owner.unread.join(', ')}`));
+    if (owner.consecutiveFailures > 0) lines.push(line('⚠️', `Eșecuri la rând: ${owner.consecutiveFailures}`));
   } else {
-    lines.push(line('⏱', 'Checker: nicio rulare înregistrată încă (apare după următoarea rulare).'));
+    lines.push(line('⏱', 'Nicio verificare încă.'));
   }
-  lines.push(
-    ownerBlockedUntil
-      ? line('📨', `/acum pentru tine: blocat până la ${formatBlockUntil(ownerBlockedUntil, now)}`)
-      : line('📨', '/acum pentru tine: liber'),
-  );
+  if (ownerBlockedUntil) lines.push(line('⏸', `/acum blocat până la ${formatBlockUntil(ownerBlockedUntil, now)}`));
 
   // --- Invitati ---
   lines.push('');
   lines.push(
-    line(
-      '👥',
-      `Invitați: ${counts.approved} aprobați · ${counts.registered} înregistrați · ${counts.notifyOff} cu notificările oprite · ${counts.pending} în așteptare`,
-    ),
+    line('👥', `${counts.approved} aprobați · ${counts.registered} înregistrați · ${counts.notifyOff} fără alerte · ${counts.pending} în așteptare`),
   );
   if (guests?.at) {
-    const at = new Date(guests.at);
     lines.push(
-      line(
-        '📬',
-        `Ultima rulare notificări ${hhmm(at)} (${agoLabel(now.getTime() - at.getTime())}): ${guests.checked} verificați, ${guests.skipped} săriți, ${guests.sent} mesaje, ${guests.failed} eșuați`,
-      ),
+      line('📬', `${hhmm(new Date(guests.at))}: ${guests.checked} verificați · ${guests.skipped} săriți · ${guests.sent} mesaje · ${guests.failed} eșuați`),
     );
-  } else {
-    lines.push(line('📬', 'Notificări invitați: nicio rulare înregistrată încă.'));
   }
 
   // --- Setari ---
-  lines.push('');
-  lines.push(line('⚙️', `Setările tale: ${summarizePrefs(prefs)}`));
+  lines.push('', line('⚙️', summarizePrefs(prefs)));
   return lines.join('\n');
 }

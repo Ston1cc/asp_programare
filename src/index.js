@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { VERCEL_BASE_URL, loadConfig } from './config.js';
 import { loadState, saveState } from './state.js';
 import { fetchCategoryDates, RateLimitError } from './asp.js';
-import { sendTelegramMessage, BOOKING_KEYBOARD } from './telegram.js';
+import { sendTelegramMessage, bookingKeyboard } from './telegram.js';
 import { checkPerson } from './check.js';
 import { DEFAULT_PREFS, normalizePrefs, selectCategories } from './prefs.js';
 import {
@@ -20,6 +20,7 @@ import {
   intervalFor,
   recordOpenings,
 } from './stats.js';
+import { DEFAULT_LANG, isLang } from './i18n.js';
 import { trackHealth } from './health.js';
 import { syncAlerts, trackAlert } from './alerts.js';
 
@@ -34,7 +35,8 @@ const STATE_PATH = process.env.ASP_STATE_PATH || fileURLToPath(new URL('../state
  */
 async function loadOwnerPrefs() {
   const secret = process.env.NOTIFY_SECRET;
-  if (!secret) return DEFAULT_PREFS;
+  const defaults = { prefs: DEFAULT_PREFS, lang: DEFAULT_LANG };
+  if (!secret) return defaults;
   // Doua incercari: implicitele inseamna 8 categorii (cota) si, dupa ele, o cadenta de ~72 min, deci
   // un simplu cold start pe Vercel nu trebuie sa ajunga acolo.
   for (let attempt = 1; ; attempt++) {
@@ -44,13 +46,13 @@ async function loadOwnerPrefs() {
         signal: AbortSignal.timeout(10_000),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const { prefs } = await res.json();
+      const { prefs, lang } = await res.json();
       console.log('prefs proprietar: incarcate.');
-      return normalizePrefs(prefs);
+      return { prefs: normalizePrefs(prefs), lang: isLang(lang) ? lang : DEFAULT_LANG };
     } catch (err) {
       if (attempt < 2) continue;
       console.error(`prefs proprietar: nu am putut sa le incarc (${err.message}) -- folosesc implicitele.`);
-      return DEFAULT_PREFS;
+      return defaults;
     }
   }
 }
@@ -104,8 +106,8 @@ async function runOwner(config, now, cache) {
     throw new RateLimitError(category.key, earliest);
   };
 
-  const prefs = await loadOwnerPrefs();
-  const result = await checkPerson({ person: config.person, state, now, cache, prefs, fetchDates });
+  const { prefs, lang } = await loadOwnerPrefs();
+  const result = await checkPerson({ person: config.person, state, now, cache, prefs, lang, fetchDates });
   // Singurele mesaje automate: alertele pentru zile mai devreme. Limita ASP, trecerea pe rezerva
   // si esecurile de citire se vad doar in loguri si in /status.
   const { messages, categoryResults, errors, rateLimit } = result;
@@ -172,7 +174,7 @@ async function runOwner(config, now, cache) {
   const sentAlerts = [];
   try {
     for (const msg of messages) {
-      const sent = await sendTelegramMessage(config.telegram, msg, BOOKING_KEYBOARD);
+      const sent = await sendTelegramMessage(config.telegram, msg, bookingKeyboard(lang));
       sentAlerts.push(sent?.message_id);
     }
     if (health.message) await sendTelegramMessage(config.telegram, health.message);
@@ -190,7 +192,7 @@ async function runOwner(config, now, cache) {
   nextState.failingSince = health.failingSince;
   nextState.brokenAlertSent = health.brokenAlertSent;
 
-  nextState.alerts = await syncAlerts({ alerts: nextState.alerts, categoryResults, telegram: config.telegram, now });
+  nextState.alerts = await syncAlerts({ alerts: nextState.alerts, categoryResults, telegram: config.telegram, now, lang });
   for (const id of sentAlerts) nextState.alerts = trackAlert(nextState.alerts, id, result.alertedDays, now);
 
   await saveState(STATE_PATH, nextState);

@@ -12,13 +12,11 @@ import { checkPerson } from './check.js';
 import { EMPTY_STATE } from './state.js';
 import { normalizePrefs, selectCategories } from './prefs.js';
 import { BUDGET_PER_IDNP, budgetInterval } from './stats.js';
-import { escapeMarkdownV2 } from './format.js';
-import { sendTelegramMessage, BOOKING_KEYBOARD } from './telegram.js';
+import { tm } from './format.js';
+import { DEFAULT_LANG } from './i18n.js';
+import { sendTelegramMessage, bookingKeyboard } from './telegram.js';
 import { syncAlerts, trackAlert } from './alerts.js';
-import { hasValidConsent, buildConsentPrompt, CONSENT_KEYBOARD, CONSENT_RENEWAL_INTRO } from './consent.js';
-
-// Optiunea de oprire trebuie sa fie vizibila in FIECARE mesaj automat, nu doar la inceput.
-const OPT_OUT_FOOTER = `🔕 ${escapeMarkdownV2('Nu mai vrei notificări automate? Apasă /notificari')}`;
+import { hasValidConsent, buildConsentPrompt, consentKeyboard } from './consent.js';
 
 // Intervalul fiecarui invitat vine din bugetul lui: fiecare are cota lui ASP (~181-200 cereri/zi,
 // BUDGET_PER_IDNP cu rezerva), iar o verificare costa cate o cerere per categorie activa in /setari.
@@ -46,8 +44,9 @@ export function guestDueForCheck(state, now, intervalMs) {
   return now.getTime() - last >= intervalMs - GUEST_INTERVAL_TOLERANCE_MS;
 }
 
-function withFooter(message, footer) {
-  return `${message}\n\n${footer}`;
+// Optiunea de oprire trebuie sa fie vizibila in FIECARE mesaj automat, nu doar la inceput.
+function withFooter(message, lang) {
+  return `${message}\n\n${tm(lang, 'optOut')}`;
 }
 
 async function runGuest({ store, telegram, guest, now, cache, deadline }) {
@@ -64,14 +63,16 @@ async function runGuest({ store, telegram, guest, now, cache, deadline }) {
   const person = await store.getPerson(chatId);
   if (!person) return skip('not_registered'); // aprobat, dar inca neinregistrat
 
+  const lang = (await store.getLang(chatId)) ?? DEFAULT_LANG;
+
   // Fara acord valid (retras prin /sterge sau aviz nou) nu prelucram datele lui: nicio cerere
   // ASP. Cerem acordul o singura data la 3 zile, ca un invitat existent sa afle de ce s-au oprit.
   if (!hasValidConsent(await store.getConsent(chatId))) {
     if (await store.markConsentPrompted(chatId)) {
       await sendTelegramMessage(
         { botToken: telegram.botToken, chatId },
-        `${CONSENT_RENEWAL_INTRO}\n\n${buildConsentPrompt()}`,
-        CONSENT_KEYBOARD,
+        `${tm(lang, 'consentRenewal')}\n\n${buildConsentPrompt(lang)}`,
+        consentKeyboard(lang),
       );
     }
     return skip('no_consent');
@@ -89,7 +90,7 @@ async function runGuest({ store, telegram, guest, now, cache, deadline }) {
   if (Date.now() >= deadline) return skip('no_time');
   const fetchDates = (category, who, opts) =>
     fetchCategoryDates(category, who, { ...opts, fetchOptions: { ...GUEST_FETCH_OPTIONS, deadline } });
-  const result = await checkPerson({ person, state, now, cache, prefs, fetchDates });
+  const result = await checkPerson({ person, state, now, cache, prefs, lang, fetchDates });
   console.log(
     `[guest] chat=${chatId} checked asp_429=${result.rateLimit ? `until=${new Date(result.rateLimit.until).toISOString()}` : 'no'} messages=${result.messages.length}`,
   );
@@ -105,7 +106,7 @@ async function runGuest({ store, telegram, guest, now, cache, deadline }) {
   const sentAlerts = [];
   try {
     for (const message of messages) {
-      const sent = await sendTelegramMessage(guestTelegram, withFooter(message, OPT_OUT_FOOTER), BOOKING_KEYBOARD);
+      const sent = await sendTelegramMessage(guestTelegram, withFooter(message, lang), bookingKeyboard(lang));
       sentAlerts.push(sent?.message_id);
     }
   } catch (err) {
@@ -129,7 +130,8 @@ async function runGuest({ store, telegram, guest, now, cache, deadline }) {
     categoryResults: result.categoryResults,
     telegram: guestTelegram,
     now,
-    decorate: (text) => withFooter(text, OPT_OUT_FOOTER),
+    lang,
+    decorate: (text) => withFooter(text, lang),
   });
   if (JSON.stringify(synced) !== JSON.stringify(alerts)) await store.setGuestState(chatId, { ...nextState, alerts: synced });
   return messages.length;

@@ -8,8 +8,9 @@
 // fragment de text simplu trece prin escapeMarkdownV2 INAINTE de a fi impachetat in
 // caractere de markup literale (`*`) -- niciodata backslash-uri scrise de mana.
 
-import { escapeMarkdownV2 } from './format.js';
-import { isPaywallEnabled, PAYMENT_APPROVED_MESSAGE, PAYMENT_DENIED_MESSAGE } from './payment.js';
+import { escapeMarkdownV2, tm } from './format.js';
+import { DEFAULT_LANG, t } from './i18n.js';
+import { isPaywallEnabled } from './payment.js';
 
 export const REGISTER_COMMANDS = new Set(['/inregistrare', '/start']);
 export const DELETE_COMMAND = '/sterge';
@@ -24,31 +25,16 @@ export const STATUS_COMMAND = '/status';
 export const STATS_COMMAND = '/statistici';
 
 // /sterge cere confirmare: e un buton din tastatura, un tap gresit nu trebuie sa stearga datele.
-export const DELETE_CONFIRM_PROMPT = `🗑️ ${escapeMarkdownV2(
-  'Sigur vrei să-ți ștergi datele (IDNP, serie, dată), setările și notificările automate? Va trebui să te reînregistrezi.',
-)}`;
-export const DELETE_DONE_MESSAGE = `🗑️ ${escapeMarkdownV2('Datele tale au fost șterse (și notificările automate).')}`;
-export const DELETE_CANCELLED_MESSAGE = escapeMarkdownV2('Anulat — datele tale au rămas.');
-export const DELETE_CONFIRM_KEYBOARD = {
-  inline_keyboard: [
-    [
-      { text: '🗑️ Da, șterge', callback_data: 'del:yes' },
-      { text: 'Anulează', callback_data: 'del:no' },
+export function deleteConfirmKeyboard(lang = DEFAULT_LANG) {
+  return {
+    inline_keyboard: [
+      [
+        { text: t(lang, 'btnDeleteYes'), callback_data: 'del:yes' },
+        { text: t(lang, 'btnDeleteNo'), callback_data: 'del:no' },
+      ],
     ],
-  ],
-};
-
-// Raspunsurile la /notificari spun mereu si ce se intampla ACUM si cum se schimba -- cerinta
-// explicita: faptul ca notificarile pot fi oprite trebuie sa fie evident, nu ascuns.
-export const NOTIFY_ON_MESSAGE = `🔔 ${escapeMarkdownV2(
-  'Notificări pornite: primești automat alerte când apar date mai devreme. Apasă din nou /notificari ca să le oprești.',
-)}`;
-export const NOTIFY_OFF_MESSAGE = `🔕 ${escapeMarkdownV2(
-  'Notificări oprite. /acum merge în continuare. Apasă din nou /notificari ca să le pornești.',
-)}`;
-export const NOTIFY_NEEDS_REGISTRATION_MESSAGE = escapeMarkdownV2(
-  'Notificările se trimit pe datele tale — mai întâi apasă /inregistrare.',
-);
+  };
+}
 
 // Cifra de control IDNP: ponderi 7,3,1 repetate pe primele 12 cifre, suma mod 10 trebuie
 // sa egaleze cifra 13. Filtreaza typo-uri (cifre transpuse etc.) inainte sa ajunga la ASP.
@@ -66,8 +52,11 @@ function validateIdnp(text) {
   return /^\d{13}$/.test(v) && idnpChecksumValid(v) ? v : null;
 }
 
+// Literele chirilice care arata ca unele latine: cine scrie cu tastatura rusa nu vede diferenta.
+const LOOKALIKES = { А: 'A', В: 'B', Е: 'E', К: 'K', М: 'M', Н: 'H', О: 'O', Р: 'P', С: 'C', Т: 'T', Х: 'X' };
+
 function validateSeria(text) {
-  const v = text.trim().toUpperCase().replace(/\s+/g, '');
+  const v = text.trim().toUpperCase().replace(/\s+/g, '').replace(/[А-Я]/g, (ch) => LOOKALIKES[ch] ?? ch);
   return /^[A-Z0-9]{6,12}$/.test(v) ? v : null;
 }
 
@@ -95,28 +84,10 @@ function parseIssueDate(text) {
   return `${year}-${month}-${day}T00:00:00`;
 }
 
-function promptIdnp() {
-  return `Scrie *${escapeMarkdownV2('IDNP-ul tau (13 cifre).')}*`;
-}
-function promptSeria() {
-  return `Acum scrie *${escapeMarkdownV2('seria și numărul buletinului (ex: AB1234567).')}*`;
-}
-function promptData() {
-  return `Și *${escapeMarkdownV2('data eliberării buletinului (ex: 01.01.2020).')}*`;
-}
-
-export function startRegistrationPrompt() {
-  const intro = escapeMarkdownV2(
-    'Nu te cunosc încă. Ca să verific ASP în numele tău (nu al proprietarului botului), ' +
-      'am nevoie de 3 date. Sunt criptate și stocate 90 de zile pe un server Redis extern ' +
-      '(nu în acest chat) — proprietarul botului are acces tehnic la ele, dar mesajele ' +
-      'tale cu datele sunt șterse din chat imediat după ce le citesc, ca să nu rămână la ' +
-      'vedere. Le trimit doar către eservicii.gov.md, ca să interoghez calendarul în ' +
-      'numele tău. Poți oricând să le ștergi cu /sterge.',
-  );
+export function startRegistrationPrompt(lang = DEFAULT_LANG) {
   return {
     pending: { step: 'idnp' },
-    reply: `👋 ${intro}\n\n${promptIdnp()}`,
+    reply: `*${tm(lang, 'askIdnp')}*\n${tm(lang, 'registerScrub')}`,
   };
 }
 
@@ -128,53 +99,35 @@ export function startRegistrationPrompt() {
  * de raspunsul asteptat (altfel ar fi validata gresit ca "IDNP invalid" etc. -- vezi
  * CLAUDE.md, problema semnalata la audit).
  */
-export function advanceRegistration(pending, text) {
-  const trimmed = text.trim();
-  if (trimmed.startsWith('/')) {
-    return {
-      reply: escapeMarkdownV2(
-        'Înregistrare anulată — scrie din nou comanda dacă ai vrut altceva (ex: /acum, /inregistrare).',
-      ),
-      cancelled: true,
-    };
-  }
+export function advanceRegistration(pending, text, lang = DEFAULT_LANG) {
+  if (text.trim().startsWith('/')) return { reply: tm(lang, 'cancelled'), cancelled: true };
 
-  const step = pending.step;
+  const ask = (key) => `*${tm(lang, key)}*`;
+  const retry = (errorKey, askKey) => ({ reply: `${tm(lang, errorKey)}\n${ask(askKey)}`, pending });
 
-  if (step === 'idnp') {
+  if (pending.step === 'idnp') {
     const idnp = validateIdnp(text);
-    if (!idnp) {
-      const err = escapeMarkdownV2('IDNP invalid — trebuie 13 cifre, cu cifra de control corectă. Încearcă din nou.');
-      return { reply: `❌ ${err}\n\n${promptIdnp()}`, pending };
-    }
-    return { reply: promptSeria(), pending: { step: 'seria', idnp } };
+    if (!idnp) return retry('badIdnp', 'askIdnp');
+    return { reply: ask('askSeria'), pending: { step: 'seria', idnp } };
   }
 
-  if (step === 'seria') {
+  if (pending.step === 'seria') {
     const seria = validateSeria(text);
-    if (!seria) {
-      const err = escapeMarkdownV2('Format invalid — litere + cifre, fără spații (ex: AB1234567). Încearcă din nou.');
-      return { reply: `❌ ${err}\n\n${promptSeria()}`, pending };
-    }
-    return { reply: promptData(), pending: { ...pending, step: 'dataEliberarii', seria } };
+    if (!seria) return retry('badSeria', 'askSeria');
+    return { reply: ask('askDate'), pending: { ...pending, step: 'dataEliberarii', seria } };
   }
 
-  if (step === 'dataEliberarii') {
+  if (pending.step === 'dataEliberarii') {
     const issueDate = parseIssueDate(text);
-    if (!issueDate) {
-      const err = escapeMarkdownV2('Dată invalidă — folosește DD.MM.YYYY sau YYYY-MM-DD. Încearcă din nou.');
-      return { reply: `❌ ${err}\n\n${promptData()}`, pending };
-    }
+    if (!issueDate) return retry('badIssueDate', 'askDate');
     return {
-      reply: `✅ ${escapeMarkdownV2(
-        'Gata! Poți verifica acum cu /acum. De acum primești și notificări automate (alerte când apar date mai devreme). Le poți opri oricând cu /notificari.',
-      )}`,
+      reply: tm(lang, 'registerDone'),
       person: { idnp: pending.idnp, seriaAndNumber: pending.seria, issueDate },
     };
   }
 
   // Stare neasteptata (nu ar trebui sa se intample) -- repornim inregistrarea curat.
-  return startRegistrationPrompt();
+  return startRegistrationPrompt(lang);
 }
 
 // --- Acces: mesajele pentru fluxul de aprobare manuala de catre proprietar -----------
@@ -182,10 +135,7 @@ export function advanceRegistration(pending, text) {
 // Orice chat strain trebuie aprobat explicit de proprietar INAINTE sa i se ceara IDNP-ul
 // -- vezi CLAUDE.md. Aceste functii construiesc doar textul; starea (`access:<chatId>`
 // in Redis) e gestionata in userStore.js, orchestrarea in api/telegram-webhook.js.
-
-export const ACCESS_PENDING_MESSAGE = `⏳ ${escapeMarkdownV2('Cererea ta e încă în așteptare — proprietarul trebuie s-o aprobe.')}`;
-export const ACCESS_DENIED_MESSAGE = `❌ ${escapeMarkdownV2('Cererea ta de acces a fost respinsă.')}`;
-export const ACCESS_REQUESTED_MESSAGE = `👋 ${escapeMarkdownV2('Cererea ta de acces a fost trimisă proprietarului botului. Revino după ce e aprobată.')}`;
+// Mesajele catre proprietar sunt doar in romana.
 
 /** Mesajul trimis PROPRIETARULUI cand apare o cerere noua, cu butoane Aproba/Respinge atasate separat. */
 export function formatAccessRequestText({ chatId, name, username, proof }) {
@@ -216,16 +166,10 @@ export function buildAccessDecisionLine(status) {
   return status === 'approved' ? `✅ ${escapeMarkdownV2('Aprobat')}` : `❌ ${escapeMarkdownV2('Respins')}`;
 }
 
-/** Mesajul trimis SOLICITANTULUI dupa decizia proprietarului. */
-export function buildAccessDecisionMessage(status) {
-  if (isPaywallEnabled()) return status === 'approved' ? PAYMENT_APPROVED_MESSAGE : PAYMENT_DENIED_MESSAGE;
-  return status === 'approved'
-    ? `✅ ${escapeMarkdownV2('Ai fost aprobat! Scrie /inregistrare ca să-ți introduci datele.')}`
-    : ACCESS_DENIED_MESSAGE;
-}
-
-function cmdLine(cmd, desc) {
-  return `*${escapeMarkdownV2(cmd)}* — ${escapeMarkdownV2(desc)}`;
+/** Mesajul trimis SOLICITANTULUI dupa decizia proprietarului, in limba lui. */
+export function buildAccessDecisionMessage(status, lang = DEFAULT_LANG) {
+  if (status === 'approved') return tm(lang, 'accessApproved');
+  return tm(lang, isPaywallEnabled() ? 'payDenied' : 'accessDenied');
 }
 
 /**
@@ -233,30 +177,25 @@ function cmdLine(cmd, desc) {
  * aplica (proprietarul n-are ce face cu /inregistrare sau /sterge, datele lui vin din
  * .env, nu din Redis).
  */
-export function buildHelpMessage({ isOwner, hasPerson, needsApproval }) {
-  const lines = [`🤖 *${escapeMarkdownV2('Comenzi disponibile:')}*`, ''];
+export function buildHelpMessage({ isOwner, hasPerson, needsApproval, lang = DEFAULT_LANG }) {
+  const cmd = (name, key) => `${name} · ${t(lang, key)}`;
+  const lines = [];
+  if (isOwner || hasPerson) lines.push(cmd('/acum', 'helpNow'), cmd('/setari', 'helpSettings'));
   if (isOwner) {
-    lines.push(cmdLine('/acum', 'verifică live cele mai apropiate date la examen'));
-    lines.push(cmdLine('/status', 'starea checker-ului, limita ASP și invitații'));
-    lines.push(cmdLine('/statistici', 'când apar de obicei locurile + cadența adaptivă'));
-    lines.push(cmdLine('/setari', 'alege ce categorii/filiale/dată-țintă apar la /acum și în alerte'));
-    lines.push(cmdLine('/utilizatori', 'listează persoanele cu acces aprobat'));
-    lines.push(cmdLine('/cereri', 'listează toate cererile de acces (în așteptare + decise)'));
-    lines.push(cmdLine('/revoca <chat_id>', 'revocă accesul unei persoane'));
-    lines.push(cmdLine('/pastreaza <chat_id> ...', 'revocă TOȚI utilizatorii aprobați în afară de cei dați'));
-  } else if (hasPerson) {
-    lines.push(cmdLine('/acum', 'verifică live cele mai apropiate date, cu datele tale salvate'));
-    lines.push(cmdLine('/setari', 'alege ce categorii/filiale/dată-țintă apar la /acum și în alerte'));
-    lines.push(cmdLine('/notificari', 'pornește/oprește notificările automate (alerte pentru date mai devreme)'));
-    lines.push(cmdLine('/sterge', 'șterge datele tale salvate (IDNP/serie/dată) și retrage acordul'));
-  } else if (needsApproval) {
-    // Nu aratam /inregistrare aici -- inainte de aprobare, comanda doar retrimite/
-    // reaminteste cererea de acces, nu porneste inregistrarea (vezi CLAUDE.md).
-    lines.push(escapeMarkdownV2('Scrie orice mesaj ca să vezi cum obții accesul.'));
+    lines.push(
+      cmd('/limba', 'helpLanguage'),
+      '',
+      '/status · /statistici',
+      '/cereri · /utilizatori',
+      '/revoca <chat_id>',
+      '/pastreaza <chat_id> ... (revocă restul)',
+    );
   } else {
-    lines.push(cmdLine('/inregistrare', 'introdu IDNP/serie/dată ca să poți folosi botul în numele tău'));
+    if (hasPerson) lines.push(cmd('/notificari', 'helpNotify'), cmd('/sterge', 'helpDelete'));
+    // Nu aratam /inregistrare inainte de aprobare: comanda doar ar reaminti cererea de acces.
+    else if (needsApproval) lines.push(t(lang, 'helpNeedsApproval'));
+    else lines.push(cmd('/inregistrare', 'helpRegister'));
+    lines.push(cmd('/confidentialitate', 'helpPrivacy'), cmd('/limba', 'helpLanguage'));
   }
-  if (!isOwner) lines.push(cmdLine('/confidentialitate', 'ce date păstrez, cât timp și cum le ștergi'));
-  lines.push(cmdLine('/help', 'acest mesaj'));
-  return lines.join('\n');
+  return escapeMarkdownV2(lines.join('\n'));
 }

@@ -21,7 +21,7 @@ când contează: **când poți programa mai devreme decât înainte**.
   automată (la alegere în `/setari`).
 - **Alertă 🔥 doar pentru zile mai devreme** decât cea mai devreme dată cunoscută pe categorie.
   Zilele noi care apar după ea nu generează mesaje. Când ziua anunțată dispare din calendar, mesajul
-  se editează singur în „s-a ocupat", fără notificare nouă.
+  se editează singur în „Ocupat", fără notificare nouă.
 - **Aproape niciun alt mesaj automat:** fără rezumat zilnic, fără mesaje de limită ASP. O singură
   excepție: dacă 45 de minute la rând nu se poate citi nicio categorie, proprietarul primește un mesaj
   (o dată per oprire), ca tăcerea să nu pară „nu sunt locuri", și încă unul la revenire.
@@ -31,6 +31,8 @@ când contează: **când poți programa mai devreme decât înainte**.
 - **`/acum`:** verificare live în 1-2 secunde, la cerere.
 - **`/setari`:** alegi ce urmărești (teoretic/practic, obișnuit/urgent, filiale) și, opțional, o fereastră de
   date („De la” 25 dec + „Până la” 28 dec = alerte doar pentru 25–28 dec).
+- **Trei limbi:** română, rusă și engleză. Limba se ia din Telegram la primul mesaj și se schimbă cu
+  `/limba`; mesajele doar pentru proprietar (`/status`, `/statistici` etc.) rămân în română.
 - **Mai mulți utilizatori:** alte persoane pot folosi botul pe propriile date, după aprobarea
   proprietarului, și primesc aceleași alerte automate (le pot opri cu `/notificari`).
 
@@ -40,6 +42,7 @@ când contează: **când poți programa mai devreme decât înainte**.
 |---|---|---|
 | `/acum` (`/live`, `/check`) | toți | cele mai apropiate date, citite live |
 | `/setari` | toți | filtre: categorii, filiale, cutie de viteze, interval de date |
+| `/limba` | toți | schimbă limba: română, rusă, engleză |
 | `/help` | toți | lista comenzilor disponibile pentru tine |
 | `/start`, `/inregistrare` | invitați | cerere de acces, apoi introducerea IDNP / serie / dată |
 | `/notificari` | invitați | pornește/oprește alertele automate |
@@ -191,6 +194,7 @@ src/
 ├─ live.js          răspunsul la /acum
 ├─ state.js         starea și diff-ul „cea mai devreme zi”
 ├─ format.js        mesajele Telegram (MarkdownV2) și utilitarele de dată
+├─ i18n.js          textele în română, rusă și engleză
 ├─ prefs.js         /setari
 ├─ status.js        /status
 ├─ stats.js         statistici despre când apar locurile + cadența adaptivă

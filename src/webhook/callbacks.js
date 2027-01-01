@@ -1,13 +1,12 @@
 // Butoanele inline: stergere, acord, aprobare.
 
-import { replyTo, logUser, displayIdentity } from './reply.js';
-import { handlePrefCallback, handleBookedCallback } from './settings.js';
+import { chatLang, replyTo, logUser, displayIdentity } from './reply.js';
+import { handlePrefCallback, handleBookedCallback, handleLanguageCallback } from './settings.js';
 import { answerCallbackQuery, editMessageText, REGISTERED_KEYBOARD, REGISTER_KEYBOARD } from '../telegram.js';
-import { escapeMarkdownV2 } from '../format.js';
-import { CONSENT_VERSION, CONSENT_GIVEN_MESSAGE, CONSENT_DECLINED_MESSAGE } from '../consent.js';
+import { tm } from '../format.js';
+import { t } from '../i18n.js';
+import { CONSENT_VERSION } from '../consent.js';
 import {
-  DELETE_DONE_MESSAGE,
-  DELETE_CANCELLED_MESSAGE,
   startRegistrationPrompt,
   formatAccessRequestText,
   buildAccessDecisionLine,
@@ -38,18 +37,20 @@ async function handleDeleteCallback(cfg, cq, choice) {
     return;
   }
 
-  const editResult = async (text) => {
-    if (cq.message?.chat?.id == null || cq.message?.message_id == null) return;
+  const lang = await chatLang(fromId, cq.from);
+  // Confirmarea ia locul intrebarii; daca editarea nu merge, o trimitem separat.
+  const finish = async (text, keyboard) => {
+    await answerCallbackQuery(botToken, cq.id, '');
     try {
       await editMessageText(botToken, cq.message.chat.id, cq.message.message_id, text);
     } catch (err) {
       console.error('Eroare la editarea confirmarii /sterge:', err.message);
+      await replyTo(botToken, fromId, text, keyboard);
     }
   };
 
   if (choice !== 'yes') {
-    await answerCallbackQuery(botToken, cq.id, 'Anulat.');
-    await editResult(DELETE_CANCELLED_MESSAGE);
+    await finish(tm(lang, 'cancelled'), REGISTERED_KEYBOARD);
     return;
   }
 
@@ -58,14 +59,7 @@ async function handleDeleteCallback(cfg, cq, choice) {
   await deleteGuestNotifyData(fromId);
   await deleteConsent(fromId); // stergerea datelor = retragerea acordului
   await setAccessIdentity(fromId, null); // numele afisat, tot in aviz; accesul ramane
-  await answerCallbackQuery(botToken, cq.id, 'Șters.');
-  await editResult(DELETE_DONE_MESSAGE);
-  await replyTo(
-    botToken,
-    fromId,
-    escapeMarkdownV2('Acordul a fost retras. Poți reîncepe oricând cu /inregistrare (ți se va cere din nou acordul).'),
-    REGISTER_KEYBOARD,
-  );
+  await finish(tm(lang, 'deleteDone'), REGISTER_KEYBOARD);
 }
 
 /**
@@ -80,8 +74,9 @@ async function handleConsentCallback(cfg, cq, choice) {
     await answerCallbackQuery(botToken, cq.id, '');
     return;
   }
+  const lang = await chatLang(fromId, cq.from);
   if ((await getAccess(fromId))?.status !== 'approved') {
-    await answerCallbackQuery(botToken, cq.id, 'Nu ai acces.');
+    await answerCallbackQuery(botToken, cq.id, t(lang, 'toastNoAccess'));
     return;
   }
 
@@ -96,8 +91,8 @@ async function handleConsentCallback(cfg, cq, choice) {
 
   if (choice !== 'yes') {
     logUser(fromId, 'consent', 'choice=no');
-    await answerCallbackQuery(botToken, cq.id, 'Nu am salvat nimic.');
-    await editResult(CONSENT_DECLINED_MESSAGE);
+    await answerCallbackQuery(botToken, cq.id, '');
+    await editResult(tm(lang, 'consentDeclined'));
     return;
   }
 
@@ -105,14 +100,14 @@ async function handleConsentCallback(cfg, cq, choice) {
   // Numele se sterge la /sterge; la un acord nou il punem la loc, ca proprietarul sa stie cine e.
   await setAccessIdentity(fromId, displayIdentity(cq.from));
   logUser(fromId, 'consent', `choice=yes version=${CONSENT_VERSION}`);
-  await answerCallbackQuery(botToken, cq.id, 'Salvat.');
-  await editResult(CONSENT_GIVEN_MESSAGE);
+  await answerCallbackQuery(botToken, cq.id, '');
+  await editResult(tm(lang, 'consentGiven'));
 
   if (await getPerson(fromId)) {
-    await replyTo(botToken, fromId, escapeMarkdownV2('Poți continua: /acum, /setari, /notificari.'), REGISTERED_KEYBOARD);
+    await replyTo(botToken, fromId, '/acum · /setari', REGISTERED_KEYBOARD);
     return;
   }
-  const { pending: newPending, reply } = startRegistrationPrompt();
+  const { pending: newPending, reply } = startRegistrationPrompt(lang);
   await setPendingRegistration(fromId, newPending);
   await replyTo(botToken, fromId, reply, REGISTER_KEYBOARD);
 }
@@ -130,6 +125,10 @@ export async function handleCallbackQuery(cfg, cq) {
     await handlePrefCallback(cfg, cq, data.slice('pref:'.length));
     return;
   }
+  if (data.startsWith('lang:')) {
+    await handleLanguageCallback(cfg, cq, data.slice('lang:'.length));
+    return;
+  }
   if (data.startsWith('del:')) {
     await handleDeleteCallback(cfg, cq, data.slice('del:'.length));
     return;
@@ -142,7 +141,7 @@ export async function handleCallbackQuery(cfg, cq) {
   if (String(cq.from?.id) !== String(ownerId)) {
     // Cineva a apasat un buton dar nu e proprietarul -- nu avem incredere orbeste in
     // continutul payload-ului, doar in identitatea confirmata de Telegram (`from.id`).
-    await answerCallbackQuery(botToken, cq.id, 'Doar proprietarul poate decide.');
+    await answerCallbackQuery(botToken, cq.id, t(await chatLang(cq.from?.id, cq.from), 'toastNoAccess'));
     return;
   }
 
@@ -171,7 +170,7 @@ export async function handleCallbackQuery(cfg, cq) {
   }
 
   try {
-    await replyTo(botToken, targetChatId, buildAccessDecisionMessage(status), REGISTER_KEYBOARD);
+    await replyTo(botToken, targetChatId, buildAccessDecisionMessage(status, await chatLang(targetChatId)), REGISTER_KEYBOARD);
   } catch (err) {
     console.error('Eroare la notificarea solicitantului:', err.message);
   }

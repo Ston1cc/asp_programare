@@ -10,7 +10,7 @@ const { checkPerson } = await import('../src/check.js');
 const { DEFAULT_PREFS, buildCheckLine } = await import('../src/prefs.js');
 const { EMPTY_STATE } = await import('../src/state.js');
 const { CONSENT_VERSION } = await import('../src/consent.js');
-const { BOOKING_KEYBOARD } = await import('../src/telegram.js');
+const { bookingKeyboard } = await import('../src/telegram.js');
 
 const GUEST = 2000;
 
@@ -33,7 +33,7 @@ async function guest() {
 }
 
 test('alerta are butonul „Am programat"', () => {
-  assert.ok(BOOKING_KEYBOARD.inline_keyboard.flat().some((b) => b.callback_data === 'booked'));
+  assert.ok(bookingKeyboard().inline_keyboard.flat().some((b) => b.callback_data === 'booked'));
 });
 
 test('strain: butonul nu schimba nimic', async () => {
@@ -88,5 +88,5 @@ test('/setari arata cadenta, iar in pauza butonul de reluare', async () => {
 });
 
 test('linia de cadenta: nicio categorie', () => {
-  assert.match(buildCheckLine({ ...DEFAULT_PREFS, teoretic: false, practic: false }, 540), /nicio categorie/);
+  assert.match(buildCheckLine({ ...DEFAULT_PREFS, teoretic: false, practic: false }, 540), /Nimic bifat/);
 });

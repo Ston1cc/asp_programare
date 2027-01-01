@@ -26,10 +26,10 @@ export function trackHealth(state, { selected, read, allFailed }, now) {
   if (selected === 0) return { ...HEALTHY, message: null };
   if (read > 0) {
     if (!state.brokenAlertSent) return { ...HEALTHY, message: null };
-    const lasted = state.failingSince ? ` după ${formatDuration(now.getTime() - Date.parse(state.failingSince))}` : '';
+    const lasted = state.failingSince ? ` (după ${formatDuration(now.getTime() - Date.parse(state.failingSince))})` : '';
     return {
       ...HEALTHY,
-      message: `✅ ${escapeMarkdownV2(`Văd din nou calendarul ASP${lasted}. Alertele merg ca înainte.`)}`,
+      message: `✅ ${escapeMarkdownV2(`Văd din nou calendarul ASP${lasted}.`)}`,
     };
   }
 
@@ -43,7 +43,7 @@ export function trackHealth(state, { selected, read, allFailed }, now) {
     failingSince,
     brokenAlertSent: previous.brokenAlertSent || due,
     message: due
-      ? `⚠️ ${escapeMarkdownV2('De peste 45 de minute nu pot citi calendarul ASP. Până se rezolvă, lipsa alertelor nu înseamnă că nu sunt locuri. Verifică manual și uită-te în Actions.')}`
+      ? `⚠️ ${escapeMarkdownV2('Nu pot citi calendarul ASP de 45 min. Nu vin alerte: verifică manual și în Actions.')}`
       : null,
   };
 }

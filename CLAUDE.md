@@ -90,7 +90,7 @@ are not counted in `aspDaily`, which counts only `dates` requests actually sent 
   state forgotten (silent baseline on resume). `/acum` still works. A paused owner's loop keeps the
   one-category cadence so guests are still checked.
 - Sent alerts are tracked in `state.alerts` (message id + announced days, no text). When an announced
-  day disappears, `src/alerts.js` edits the old message to "s-a ocupat" (edits don't notify). Best
+  day disappears, `src/alerts.js` edits the old message to "Ocupat" (edits don't notify). Best
   effort: it never throws or blocks a check. Today or past days are dropped without an edit.
 - First read of a category is a silent baseline. Disabled categories are not fetched and are
   forgotten, so re-enabling starts a new baseline. Categories that failed keep their state.
@@ -119,4 +119,15 @@ MarkdownV2: run `escapeMarkdownV2` on every dynamic fragment, then add markup ar
 text; never escape a string that already has markup. The fake Telegram in tests answers 400 to invalid
 MarkdownV2, like the real one. Keep "obișnuit" and "urgent" as separate lines
 with the same shape, even when dates match (deliberate). Guest automatic messages end with the
-`/notificari` opt-out. UI text is Romanian; dates use Europe/Chisinau.
+`/notificari` opt-out. Dates use Europe/Chisinau.
+
+## Languages (`src/i18n.js`)
+
+- User-facing text lives in `TEXTS` in Romanian, Russian and English, side by side and unescaped. Use
+  `tm(lang, key)` (`format.js`) for MarkdownV2 messages, `t(lang, key)` for buttons and toasts. Tests
+  fail if a language is missing or a key is unused. Owner-only messages (`/status`, `/statistici`,
+  `/cereri`, health, watchdog) stay Romanian.
+- The choice is `lang:<chatId>` in Redis: no TTL, allowed before approval, deleted by `/sterge`. A
+  guest's first message saves the Telegram language (unknown means Romanian) and shows the picker once.
+  The owner gets Romanian until they choose with `/limba`. CI reads the owner's from `api/owner-prefs.js`.
+- The Telegram command menu follows the Telegram app language, not `/limba`.

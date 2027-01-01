@@ -3,14 +3,14 @@
 // cat si, daca e nevoie, dintr-un script local.
 
 import { fetchCategoryDates, RateLimitError } from './asp.js';
-import { filterCurrentAndNextMonth, buildLiveNowMessage, buildAspBlockedMessage, escapeMarkdownV2 } from './format.js';
+import { filterCurrentAndNextMonth, buildLiveNowMessage, buildAspBlockedMessage, tm } from './format.js';
 import {
   DEFAULT_PREFS,
   selectCategories,
   filterCategoryResultsByPrefs,
   buildTargetNote,
-  NO_CATEGORIES_MESSAGE,
 } from './prefs.js';
+import { DEFAULT_LANG } from './i18n.js';
 
 // Orice varianta scurta, fara sa fim pretentiosi cu userul care scrie de pe telefon.
 // `/status` NU mai e aici: e comanda adminului (starea checker-ului), nu un alias de /acum.
@@ -32,11 +32,11 @@ const LIVE_BUDGET_MS = 18_000;
  * raspuns. Citeste doar categoriile selectate -- mai putine cereri din cota ASP -- si taie
  * zilele de dupa tinta ("Pana la"), daca exista.
  */
-export async function buildLiveReply(person, { now = new Date(), prefs = DEFAULT_PREFS, backupPerson = null, budgetMs = LIVE_BUDGET_MS } = {}) {
+export async function buildLiveReply(person, { now = new Date(), prefs = DEFAULT_PREFS, backupPerson = null, budgetMs = LIVE_BUDGET_MS, lang = DEFAULT_LANG } = {}) {
   const categories = selectCategories(prefs);
   if (categories.length === 0) {
     return {
-      message: NO_CATEGORIES_MESSAGE,
+      message: tm(lang, 'noCategories'),
       categoryResults: [],
       errors: [],
       rateLimitedUntil: null,
@@ -92,7 +92,7 @@ export async function buildLiveReply(person, { now = new Date(), prefs = DEFAULT
     const untils = [rateLimitedUntil, backupPerson ? backupRateLimitedUntil : null].filter(Boolean);
     const until = new Date(Math.min(...untils.map((d) => new Date(d).getTime())));
     return {
-      message: buildAspBlockedMessage({ until, now }),
+      message: buildAspBlockedMessage({ until, now, lang }),
       categoryResults: [],
       errors,
       rateLimitedUntil,
@@ -101,14 +101,10 @@ export async function buildLiveReply(person, { now = new Date(), prefs = DEFAULT
   }
 
   const categoryResults = filterCategoryResultsByPrefs(prefs, fetched);
-  const lines = buildLiveNowMessage({ categoryResults, now }).split('\n');
-  const note = buildTargetNote(prefs, now);
-  // buildLiveNowMessage: [titlu, oras, '', ...] -- nota de tinta vine sub oras.
-  if (note) lines.splice(2, 0, note);
-  let message = lines.join('\n');
+  let message = buildLiveNowMessage({ categoryResults, now, lang, note: buildTargetNote(prefs, now, lang) });
   const unread = categories.length - fetched.length;
   if (unread > 0) {
-    message += `\n\n⚠️ ${escapeMarkdownV2(`${unread}/${categories.length} categorii n-au putut fi citite acum.`)}`;
+    message += `\n\n${tm(lang, 'liveUnread', unread, categories.length)}`;
   }
 
   return { message, categoryResults, errors, rateLimitedUntil, backupRateLimitedUntil };

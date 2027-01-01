@@ -1,11 +1,12 @@
 // Comenzile proprietarului.
 
-import { UNAVAILABLE_MESSAGE, replyTo, buildApproveKeyboard } from './reply.js';
+import { chatLang, replyTo, buildApproveKeyboard } from './reply.js';
 import { runOwnerLiveCheck } from './live-check.js';
-import { sendSettings, PREF_DATE_STEPS, handlePrefDate } from './settings.js';
+import { sendSettings, sendLanguagePicker, PREF_DATE_STEPS, handlePrefDate } from './settings.js';
 import { TRIGGER_COMMANDS } from '../live.js';
 import { sendTelegramMessage, ACUM_KEYBOARD } from '../telegram.js';
-import { escapeMarkdownV2 } from '../format.js';
+import { escapeMarkdownV2, tm } from '../format.js';
+import { LANGUAGE_COMMANDS } from '../i18n.js';
 import { SETTINGS_COMMAND, normalizePrefs } from '../prefs.js';
 import { buildStatusMessage } from '../status.js';
 import { buildStatsMessage } from '../stats.js';
@@ -70,6 +71,7 @@ async function handleOwnerStatus(cfg) {
 
 export async function handleOwnerMessage(cfg, rawText, text) {
   const { botToken, chatId } = cfg.telegram;
+  const lang = await chatLang(chatId);
 
   // Raspunsul la "📅 Până la" (setat de butonul din /setari). Citirea pending-ului e
   // best-effort: daca Redis nu raspunde, restul comenzilor adminului merg ca inainte.
@@ -79,12 +81,12 @@ export async function handleOwnerMessage(cfg, rawText, text) {
   } catch (err) {
     console.error('Eroare la citirea pending (owner):', err.message);
   }
-  if ((pending?.step ?? '') in PREF_DATE_STEPS && (await handlePrefDate(botToken, chatId, pending.step, rawText, ACUM_KEYBOARD))) {
+  if ((pending?.step ?? '') in PREF_DATE_STEPS && (await handlePrefDate(botToken, chatId, pending.step, rawText, ACUM_KEYBOARD, lang))) {
     return;
   }
 
   if (text === HELP_COMMAND) {
-    await replyTo(botToken, chatId, buildHelpMessage({ isOwner: true }), ACUM_KEYBOARD);
+    await replyTo(botToken, chatId, buildHelpMessage({ isOwner: true, lang }), ACUM_KEYBOARD);
     return;
   }
 
@@ -99,7 +101,7 @@ export async function handleOwnerMessage(cfg, rawText, text) {
       );
     } catch (err) {
       console.error('Eroare la /statistici:', err.message);
-      await replyTo(botToken, chatId, UNAVAILABLE_MESSAGE, ACUM_KEYBOARD);
+      await replyTo(botToken, chatId, tm(lang, 'unavailable'), ACUM_KEYBOARD);
     }
     return;
   }
@@ -109,13 +111,18 @@ export async function handleOwnerMessage(cfg, rawText, text) {
       await handleOwnerStatus(cfg);
     } catch (err) {
       console.error('Eroare la /status:', err.message);
-      await replyTo(botToken, chatId, UNAVAILABLE_MESSAGE, ACUM_KEYBOARD);
+      await replyTo(botToken, chatId, tm(lang, 'unavailable'), ACUM_KEYBOARD);
     }
     return;
   }
 
   if (text === SETTINGS_COMMAND) {
-    await sendSettings(botToken, chatId, ACUM_KEYBOARD);
+    await sendSettings(botToken, chatId, ACUM_KEYBOARD, lang);
+    return;
+  }
+
+  if (LANGUAGE_COMMANDS.has(text)) {
+    await sendLanguagePicker(botToken, chatId);
     return;
   }
 
@@ -251,6 +258,6 @@ export async function handleOwnerMessage(cfg, rawText, text) {
   }
 
   if (TRIGGER_COMMANDS.has(text)) {
-    await runOwnerLiveCheck(botToken, chatId, cfg.person, ACUM_KEYBOARD, cfg.backupPerson);
+    await runOwnerLiveCheck(botToken, chatId, cfg.person, ACUM_KEYBOARD, lang, cfg.backupPerson);
   }
 }

@@ -28,7 +28,7 @@ import { filterCurrentAndNextMonth, buildAlertMessage } from './format.js';
  * din state (forgetCategories) -- la reactivare au un baseline nou, deci fara "record" fals.
  * Filtrul pe data ("Pana la"/"Ultimul examen") ramane doar de afisare.
  */
-export async function checkPerson({ person, state, now = new Date(), cache, categories, prefs = DEFAULT_PREFS, fetchDates = fetchCategoryDates }) {
+export async function checkPerson({ person, state, now = new Date(), cache, categories, prefs = DEFAULT_PREFS, lang, fetchDates = fetchCategoryDates }) {
   // Se citesc DOAR categoriile active din /setari (mai putine cereri din cota ASP). `categories`
   // explicit are prioritate (teste).
   // In pauza („Am programat”) nu se citeste nimic si totul e uitat: la reluare, baseline silentios.
@@ -87,7 +87,7 @@ export async function checkPerson({ person, state, now = new Date(), cache, cate
     // primeste `inWindow`): alerta = o zi mai devreme decat cea mai apropiata zi rezervabila stiuta.
     const alerted = applyPrefsToEvents(prefs, { earlierDays, newLaterDays: [] });
     alertedDays = alerted.earlierDays;
-    const alertMsg = buildAlertMessage(alerted);
+    const alertMsg = buildAlertMessage(alerted, lang);
     if (alertMsg) messages.push(alertMsg);
   }
 

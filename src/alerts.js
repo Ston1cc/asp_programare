@@ -4,7 +4,7 @@
 
 import { CATEGORIES } from './config.js';
 import { buildAlertMessage, getLocalDateString } from './format.js';
-import { BOOKING_KEYBOARD, editMessageText } from './telegram.js';
+import { bookingKeyboard, editMessageText } from './telegram.js';
 
 const MAX_ALERTS = 10;
 const MAX_AGE_MS = 14 * 24 * 60 * 60 * 1000;
@@ -33,7 +33,7 @@ function toEvents(items) {
  * alerta ramane neschimbata si se reincearca data viitoare; la un refuz definitiv (mesaj sters) o uitam.
  * Intoarce lista noua, fara alertele incheiate, expirate sau cu ziua deja trecuta.
  */
-export async function syncAlerts({ alerts = [], categoryResults, telegram, now, decorate = (text) => text }) {
+export async function syncAlerts({ alerts = [], categoryResults, telegram, now, lang, decorate = (text) => text }) {
   const read = new Map(categoryResults.map(({ category, dates }) => [category.key, new Set(dates.map((d) => d.date))]));
   const today = getLocalDateString(now);
   const kept = [];
@@ -54,9 +54,9 @@ export async function syncAlerts({ alerts = [], categoryResults, telegram, now, 
         continue;
       }
       try {
-        const text = decorate(buildAlertMessage({ earlierDays: toEvents(items), newLaterDays: [] }));
+        const text = decorate(buildAlertMessage({ earlierDays: toEvents(items) }, lang));
         // Butoanele raman: poate ziua a disparut tocmai pentru ca ai rezervat-o tu („Am programat”).
-        await editMessageText(telegram.botToken, telegram.chatId, alert.messageId, text, BOOKING_KEYBOARD);
+        await editMessageText(telegram.botToken, telegram.chatId, alert.messageId, text, bookingKeyboard(lang));
       } catch (err) {
         console.error(`Editarea alertei a esuat: ${err.message}`);
         if (err.status >= 400 && err.status < 500 && err.status !== 429) continue;

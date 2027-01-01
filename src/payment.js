@@ -8,7 +8,8 @@
 // verifica in contul lui si apasa Aproba (status `approved`) -> pasul de acord (src/consent.js)
 // -> /inregistrare. Doar text si constante: fara dependente de Redis, importabil oriunde.
 
-import { escapeMarkdownV2 } from './format.js';
+import { escapeMarkdownV2, tm } from './format.js';
+import { DEFAULT_LANG } from './i18n.js';
 
 export const PAID_COMMAND = '/platit';
 
@@ -29,35 +30,14 @@ function instructionsLines(env) {
 }
 
 /** Trimis unui chat fara acces (sau cu plata respinsa): pretul, ce primeste, cum plateste, cum confirma. */
-export function buildPaymentInstructionsMessage(env = process.env) {
+export function buildPaymentInstructionsMessage(lang = DEFAULT_LANG, env = process.env) {
   return [
-    `💳 *${escapeMarkdownV2(`Acces la notificări — ${getPriceMdl(env)} MDL, plată unică`)}*`,
+    `💳 *${tm(lang, 'payTitle', getPriceMdl(env))}*`,
+    tm(lang, 'payWhat'),
     '',
-    escapeMarkdownV2(
-      'Primești automat pe Telegram alerte când apar zile libere mai devreme la examen și comanda /acum.',
-    ),
-    '',
-    `*${escapeMarkdownV2('Cum plătești:')}*`,
     ...instructionsLines(env),
     '',
-    escapeMarkdownV2(
-      `După plată, trimite aici o poză sau o captură a chitanței (sau scrie ${PAID_COMMAND}). Accesul se activează după ce confirm plata.`,
-    ),
-    '',
-    escapeMarkdownV2('Detalii despre datele tale: /confidentialitate'),
+    tm(lang, 'payAfter'),
+    '🔒 /confidentialitate',
   ].join('\n');
 }
-
-export const PAYMENT_PROOF_RECEIVED_MESSAGE = `🧾 ${escapeMarkdownV2(
-  'Am primit confirmarea plății. O verific și îți scriu aici imediat ce accesul e activat.',
-)}`;
-
-export const PAYMENT_PENDING_MESSAGE = `⏳ ${escapeMarkdownV2('Plata ta e în curs de verificare — îți scriu aici când e confirmată.')}`;
-
-export const PAYMENT_DENIED_MESSAGE = `❌ ${escapeMarkdownV2(
-  'Nu am putut confirma plata. Dacă ai plătit, trimite din nou chitanța (poză sau captură) sau scrie /platit.',
-)}`;
-
-export const PAYMENT_APPROVED_MESSAGE = `✅ ${escapeMarkdownV2(
-  'Plata a fost confirmată, mulțumesc! Scrie /inregistrare ca să-ți introduci datele.',
-)}`;

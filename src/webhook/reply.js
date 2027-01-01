@@ -2,14 +2,37 @@
 
 import { TRIGGER_COMMANDS } from '../live.js';
 import { sendTelegramMessage, REGISTERED_KEYBOARD, REGISTER_KEYBOARD } from '../telegram.js';
-import { escapeMarkdownV2 } from '../format.js';
+import { DEFAULT_LANG, LANGUAGE_COMMANDS, detectLang } from '../i18n.js';
 import { SETTINGS_COMMAND } from '../prefs.js';
 import { PAID_COMMAND } from '../payment.js';
 import { PRIVACY_COMMAND } from '../consent.js';
 import { REGISTER_COMMANDS, DELETE_COMMAND, HELP_COMMAND, NOTIFY_COMMAND } from '../registration.js';
-import { getPerson } from '../userStore.js';
+import { getLang, getPerson, setLangIfNew } from '../userStore.js';
 
-export const UNAVAILABLE_MESSAGE = `⚠️ ${escapeMarkdownV2('Serviciu temporar indisponibil — încearcă din nou peste câteva minute.')}`;
+/** Limba aleasa de un chat. Fara `from` (proprietarul) sau daca Redis pica: romana / limba din Telegram. */
+export async function chatLang(chatId, from = null) {
+  const fallback = from ? detectLang(from.language_code) : DEFAULT_LANG;
+  try {
+    return (await getLang(chatId)) ?? fallback;
+  } catch (err) {
+    console.error('Eroare la citirea limbii (Redis):', err.message);
+    return fallback;
+  }
+}
+
+/**
+ * Ca `chatLang`, dar la primul mesaj al unui invitat salveaza limba detectata: alertele automate nu au
+ * un `from` din care s-o afle. `isNew` = merita sa-i aratam o data butoanele de limba.
+ */
+export async function guestLang(chatId, from) {
+  const lang = await chatLang(chatId, from);
+  try {
+    return { lang, isNew: await setLangIfNew(chatId, lang) };
+  } catch (err) {
+    console.error('Eroare la salvarea limbii (Redis):', err.message);
+    return { lang, isNew: false };
+  }
+}
 
 export async function replyTo(botToken, chatId, text, keyboard) {
   await sendTelegramMessage({ botToken, chatId }, text, keyboard);
@@ -41,6 +64,7 @@ const KNOWN_COMMANDS = new Set([
   SETTINGS_COMMAND,
   PRIVACY_COMMAND,
   PAID_COMMAND,
+  ...LANGUAGE_COMMANDS,
 ]);
 
 /** Eticheta sigura de logat pentru un mesaj: comanda cunoscuta, `/?` pentru alta comanda, `text` pentru rest. */

@@ -27,6 +27,7 @@
 
 import { createClient } from 'redis';
 import { randomBytes, createCipheriv, createDecipheriv, createHmac } from 'node:crypto';
+import { isLang } from './i18n.js';
 import { isPaywallEnabled } from './payment.js';
 
 const PERSON_TTL_SECONDS = 60 * 60 * 24 * 90;
@@ -356,7 +357,7 @@ export async function setNotifyEnabled(chatId, enabled) {
 /** Sterge tot ce tine de notificarile si setarile unui chat (la /sterge si /revoca). */
 export async function deleteGuestNotifyData(chatId) {
   const client = await getClient();
-  await client.del([`checker:guest:${chatId}`, `notify:${chatId}`, `prefs:${chatId}`]);
+  await client.del([`checker:guest:${chatId}`, `notify:${chatId}`, `prefs:${chatId}`, `lang:${chatId}`]);
 }
 
 // --- Setari (/setari) -------------------------------------------------------------------
@@ -379,6 +380,27 @@ export async function getPrefs(chatId) {
 export async function setPrefs(chatId, prefs) {
   const client = await getClient();
   await client.set(`prefs:${chatId}`, JSON.stringify(prefs));
+}
+
+// --- Limba (/limba) ---------------------------------------------------------------------
+// `lang:<chatId>` = 'ro' | 'ru' | 'en'. Separat de `prefs:`, ca limba se alege si inainte de aprobare.
+// Fara date personale: necriptat, fara TTL; se sterge cu deleteGuestNotifyData.
+
+export async function getLang(chatId) {
+  const client = await getClient();
+  const raw = await client.get(`lang:${chatId}`);
+  return isLang(raw) ? raw : null;
+}
+
+export async function setLang(chatId, lang) {
+  const client = await getClient();
+  await client.set(`lang:${chatId}`, lang);
+}
+
+/** Salveaza limba detectata doar daca nu exista una. true = chat-ul nu avea limba pana acum. */
+export async function setLangIfNew(chatId, lang) {
+  const client = await getClient();
+  return (await client.set(`lang:${chatId}`, lang, { NX: true })) === 'OK';
 }
 
 // --- Status pentru /status (admin) ------------------------------------------------------

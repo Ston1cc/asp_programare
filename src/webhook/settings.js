@@ -1,12 +1,11 @@
 // /setari: trimitere, datele scrise ca raspuns si butoanele `pref:`.
 
-import { UNAVAILABLE_MESSAGE, replyTo, guestKeyboardFor } from './reply.js';
+import { chatLang, replyTo, guestKeyboardFor } from './reply.js';
 import { answerCallbackQuery, editMessageText, ACUM_KEYBOARD } from '../telegram.js';
-import { escapeMarkdownV2, getLocalDateString } from '../format.js';
+import { getLocalDateString, tm } from '../format.js';
+import { LANGUAGE_KEYBOARD, LANGUAGE_PROMPT, isLang, t } from '../i18n.js';
 import {
-  PREF_FROM_PROMPT,
-  PREF_BEFORE_PROMPT,
-  PREF_LAST_EXAM_PROMPT,
+  MIN_GAP_DAYS,
   normalizePrefs,
   togglePref,
   parsePrefDateInput,
@@ -17,12 +16,12 @@ import {
 } from '../prefs.js';
 import { BUDGET_PER_IDNP, budgetInterval } from '../stats.js';
 import { loadConfig } from '../config.js';
-import { setPendingRegistration, clearPendingRegistration, getAccess, getPrefs, setPrefs, getStatus } from '../userStore.js';
+import { setPendingRegistration, clearPendingRegistration, getAccess, getPrefs, setPrefs, getStatus, setLang } from '../userStore.js';
 
 // --- /setari: trimitere, "Pana la" (pending), callback-uri --------------------------------
 
 /** Textul /setari, cu cadenta reala: proprietarul dupa bugetul lui, invitatul nu mai des decat bucla. */
-async function settingsText(chatId, prefs) {
+async function settingsText(chatId, prefs, lang) {
   const cfg = loadConfig();
   const isOwner = String(chatId) === String(cfg.telegram.chatId);
   const budget = BUDGET_PER_IDNP * (isOwner && cfg.backupPerson ? 2 : 1);
@@ -34,19 +33,19 @@ async function settingsText(chatId, prefs) {
       console.error('Eroare la citirea cadentei (Redis):', err.message);
     }
   }
-  return buildSettingsSummary(buildCheckLine(prefs, seconds));
+  return buildSettingsSummary(buildCheckLine(prefs, seconds, lang), lang);
 }
 
-export async function sendSettings(botToken, chatId, errorKeyboard) {
+export async function sendSettings(botToken, chatId, errorKeyboard, lang) {
   let prefs;
   try {
     prefs = normalizePrefs(await getPrefs(chatId));
   } catch (err) {
     console.error('Eroare la citirea setarilor (Redis):', err.message);
-    await replyTo(botToken, chatId, UNAVAILABLE_MESSAGE, errorKeyboard);
+    await replyTo(botToken, chatId, tm(lang, 'unavailable'), errorKeyboard);
     return;
   }
-  await replyTo(botToken, chatId, await settingsText(chatId, prefs), buildSettingsKeyboard(prefs));
+  await replyTo(botToken, chatId, await settingsText(chatId, prefs, lang), buildSettingsKeyboard(prefs, new Date(), lang));
 }
 
 // Pasii `pending` care citesc o data din /setari -> campul din prefs pe care il seteaza.
@@ -54,12 +53,10 @@ export const PREF_DATE_STEPS = { prefFrom: 'from', prefBefore: 'before', prefLas
 
 // Butonul din /setari (`pref:<cale>`) -> pasul `pending` si intrebarea trimisa.
 const PREF_DATE_BUTTONS = {
-  from: { step: 'prefFrom', prompt: PREF_FROM_PROMPT },
-  before: { step: 'prefBefore', prompt: PREF_BEFORE_PROMPT },
-  lastexam: { step: 'prefLastExam', prompt: PREF_LAST_EXAM_PROMPT },
+  from: { step: 'prefFrom', ask: (lang) => tm(lang, 'askFrom') },
+  before: { step: 'prefBefore', ask: (lang) => tm(lang, 'askBefore') },
+  lastexam: { step: 'prefLastExam', ask: (lang) => tm(lang, 'askLastExam', MIN_GAP_DAYS.teoretic, MIN_GAP_DAYS.practic) },
 };
-
-const PREF_DATE_NAMES = { from: 'Data „De la"', before: 'Data „Până la"', lastExam: 'Data ultimului examen' };
 
 /**
  * Raspunsul la promptul "De la" / "Pana la" / "Ultimul examen" (`pending.step` din PREF_DATE_STEPS).
@@ -67,7 +64,7 @@ const PREF_DATE_NAMES = { from: 'Data „De la"', before: 'Data „Până la"', 
  * cererea se anuleaza si apelantul continua sa proceseze comanda normal, in loc s-o valideze
  * ca pe o data.
  */
-export async function handlePrefDate(botToken, chatId, step, rawText, keyboard) {
+export async function handlePrefDate(botToken, chatId, step, rawText, keyboard, lang) {
   if (rawText.startsWith('/')) {
     await clearPendingRegistration(chatId);
     return false;
@@ -75,12 +72,7 @@ export async function handlePrefDate(botToken, chatId, step, rawText, keyboard) 
   const field = PREF_DATE_STEPS[step];
   const result = parsePrefDateInput(rawText);
   if (!result.ok) {
-    await replyTo(
-      botToken,
-      chatId,
-      `❌ ${escapeMarkdownV2('Dată invalidă — folosește DD.MM.YYYY sau YYYY-MM-DD, ori 0 ca să o ștergi.')}`,
-      keyboard,
-    );
+    await replyTo(botToken, chatId, tm(lang, 'badPrefDate'), keyboard);
     return true;
   }
   const prefs = normalizePrefs(await getPrefs(chatId));
@@ -89,24 +81,17 @@ export async function handlePrefDate(botToken, chatId, step, rawText, keyboard) 
   // rescrie. Stergerea (0) trece mereu, altfel dintr-o fereastra deja goala n-ar mai putea iesi.
   let refusal = null;
   if (result.date && next.before) {
-    if (field === 'before' && next.before < getLocalDateString()) refusal = '„Până la" e în trecut.';
-    else if (next.from && next.from > next.before) refusal = '„De la" nu poate fi după „Până la".';
-    else if (next.lastExam && next.lastExam > next.before) refusal = '„Ultimul examen" nu poate fi după „Până la".';
+    if (field === 'before' && next.before < getLocalDateString()) refusal = 'beforeInPast';
+    else if (next.from && next.from > next.before) refusal = 'fromAfterBefore';
+    else if (next.lastExam && next.lastExam > next.before) refusal = 'lastExamAfterBefore';
   }
   if (refusal) {
-    await replyTo(botToken, chatId, `❌ ${escapeMarkdownV2(`${refusal} Scrie altă dată, ori 0 ca să o ștergi.`)}`, keyboard);
+    await replyTo(botToken, chatId, tm(lang, refusal), keyboard);
     return true;
   }
   await setPrefs(chatId, next);
   await clearPendingRegistration(chatId);
-  const done = PREF_DATE_NAMES[field];
-  await replyTo(
-    botToken,
-    chatId,
-    escapeMarkdownV2(result.date ? `✅ ${done} a fost setată. Vezi mai jos.` : `✅ ${done} a fost ștearsă.`),
-    keyboard,
-  );
-  await sendSettings(botToken, chatId, keyboard);
+  await sendSettings(botToken, chatId, keyboard, lang);
   return true;
 }
 
@@ -124,19 +109,20 @@ export async function handlePrefCallback(cfg, cq, path) {
     return;
   }
   const isOwner = String(fromId) === String(ownerId);
+  const lang = await chatLang(fromId, isOwner ? null : cq.from);
   if (!isOwner && (await getAccess(fromId))?.status !== 'approved') {
-    await answerCallbackQuery(botToken, cq.id, 'Nu ai acces.');
+    await answerCallbackQuery(botToken, cq.id, t(lang, 'toastNoAccess'));
     return;
   }
 
   if (Object.hasOwn(PREF_DATE_BUTTONS, path)) {
-    const { step, prompt } = PREF_DATE_BUTTONS[path];
+    const { step, ask } = PREF_DATE_BUTTONS[path];
     await setPendingRegistration(fromId, { step });
     await answerCallbackQuery(botToken, cq.id, '');
     await replyTo(
       botToken,
       fromId,
-      prompt,
+      ask(lang),
       isOwner ? ACUM_KEYBOARD : await guestKeyboardFor(fromId),
     );
     return;
@@ -147,7 +133,7 @@ export async function handlePrefCallback(cfg, cq, path) {
   await answerCallbackQuery(botToken, cq.id, '');
   if (cq.message?.chat?.id != null && cq.message?.message_id != null) {
     try {
-      await editMessageText(botToken, cq.message.chat.id, cq.message.message_id, await settingsText(fromId, prefs), buildSettingsKeyboard(prefs));
+      await editMessageText(botToken, cq.message.chat.id, cq.message.message_id, await settingsText(fromId, prefs, lang), buildSettingsKeyboard(prefs, new Date(), lang));
     } catch (err) {
       // "message is not modified" (path necunoscut / dublu-tap) -- inofensiv.
       console.error('Eroare la editarea setarilor:', err.message);
@@ -163,16 +149,44 @@ export async function handlePrefCallback(cfg, cq, path) {
 export async function handleBookedCallback(cfg, cq) {
   const { botToken, chatId: ownerId } = cfg.telegram;
   const fromId = cq.from?.id;
-  if (fromId == null || (String(fromId) !== String(ownerId) && (await getAccess(fromId))?.status !== 'approved')) {
-    await answerCallbackQuery(botToken, cq.id, 'Nu ai acces.');
+  const isOwner = String(fromId) === String(ownerId);
+  const lang = await chatLang(fromId, isOwner ? null : cq.from);
+  if (fromId == null || (!isOwner && (await getAccess(fromId))?.status !== 'approved')) {
+    await answerCallbackQuery(botToken, cq.id, t(lang, 'toastNoAccess'));
     return;
   }
   await setPrefs(fromId, { ...normalizePrefs(await getPrefs(fromId)), paused: true });
-  await answerCallbackQuery(botToken, cq.id, 'Alertele sunt oprite.');
-  await replyTo(
-    botToken,
-    fromId,
-    escapeMarkdownV2('🎉 Felicitări! Am oprit alertele automate. /acum merge în continuare. Dacă ai apăsat din greșeală sau vrei iar alerte, apasă butonul de mai jos.'),
-    { inline_keyboard: [[{ text: '▶️ Pornește alertele', callback_data: 'pref:resume' }]] },
-  );
+  await answerCallbackQuery(botToken, cq.id, '');
+  await replyTo(botToken, fromId, tm(lang, 'bookedReply'), {
+    inline_keyboard: [[{ text: t(lang, 'btnResume'), callback_data: 'pref:resume' }]],
+  });
+}
+
+// --- Limba ---------------------------------------------------------------------------------
+
+export async function sendLanguagePicker(botToken, chatId) {
+  await replyTo(botToken, chatId, LANGUAGE_PROMPT, LANGUAGE_KEYBOARD);
+}
+
+/**
+ * Butoanele de limba (`lang:ro|ru|en`, `lang:ask` din /setari). Permise oricui, si inainte de aprobare:
+ * avizul de confidentialitate trebuie inteles inainte de acord. Doar pe `cq.from.id`, ca `pref:`.
+ */
+export async function handleLanguageCallback(cfg, cq, choice) {
+  const { botToken } = cfg.telegram;
+  const fromId = cq.from?.id;
+  await answerCallbackQuery(botToken, cq.id, '');
+  if (fromId == null) return;
+  if (choice === 'ask') {
+    await sendLanguagePicker(botToken, fromId);
+    return;
+  }
+  if (!isLang(choice)) return;
+  await setLang(fromId, choice);
+  if (cq.message?.chat?.id == null || cq.message?.message_id == null) return;
+  try {
+    await editMessageText(botToken, cq.message.chat.id, cq.message.message_id, tm(choice, 'langSaved'));
+  } catch (err) {
+    console.error('Eroare la editarea mesajului de limba:', err.message);
+  }
 }

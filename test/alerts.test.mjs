@@ -31,7 +31,7 @@ test('ziua disparuta: mesaj editat o data, cu butoanele pastrate', async () => {
   assert.deepEqual(await sync(alerts, [read(a, '2026-12-28')]), []);
   assert.equal(edits().length, 1);
   assert.equal(edits()[0].body.message_id, 5);
-  assert.match(edits()[0].body.text, /Ziua s\\-a ocupat/);
+  assert.match(edits()[0].body.text, /⌛ \*Ocupat\*/);
   assert.ok(edits()[0].body.reply_markup.inline_keyboard.flat().some((x) => x.callback_data === 'booked'));
   assert.deepEqual(invalidMessages, []);
 });

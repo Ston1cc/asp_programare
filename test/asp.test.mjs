@@ -46,14 +46,14 @@ test('/acum: ASP agatat -> raspuns in buget, nu tacere', async () => {
   const { message } = await buildLiveReply(person, { prefs: theory, budgetMs: 100 });
   clearInterval(alive);
   assert.ok(Date.now() - started < 1500);
-  assert.match(message, /1\/1 categorii/);
+  assert.match(message, /1\/1 necitite/);
 });
 
 test('/acum: zile intr-un format necunoscut = necitit, nu exceptie si nu „fara zile"', async () => {
   fake.respond = asp(() => json([{ day: '2026-12-25' }]));
   const { message, errors } = await buildLiveReply(person, { prefs: theory });
   assert.equal(errors.length, 1);
-  assert.match(message, /1\/1 categorii/);
+  assert.match(message, /1\/1 necitite/);
 });
 
 test('/acum: spune ca „Până la" a trecut', async () => {

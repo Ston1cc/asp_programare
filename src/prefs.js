@@ -7,20 +7,10 @@
 // si fara TTL. Un chat fara prefs salvate foloseste DEFAULT_PREFS: tot pornit, ca inainte.
 
 import { CATEGORIES } from './config.js';
-import { escapeMarkdownV2, formatDateHuman, getLocalDateString } from './format.js';
+import { escapeMarkdownV2, formatDateHuman, getLocalDateString, tm } from './format.js';
+import { DEFAULT_LANG, LANG_NAMES, t } from './i18n.js';
 
 export const SETTINGS_COMMAND = '/setari';
-
-// Trimis dupa apasarea butonului "Pana la"; raspunsul userului e citit ca
-// `pending: { step: 'prefBefore' }` in webhook, NU prin advanceRegistration -- flux separat,
-// dar aceeasi cheie `pending:<chatId>`.
-export const PREF_BEFORE_PROMPT = `📅 ${escapeMarkdownV2('Scrie o dată țintă (DD.MM.YYYY), sau 0 ca să o ștergi.')}`;
-
-// La fel, pentru "De la": `pending: { step: 'prefFrom' }`.
-export const PREF_FROM_PROMPT = `📅 ${escapeMarkdownV2('Scrie de la ce dată vrei alerte (DD.MM.YYYY), sau 0 ca să o ștergi.')}`;
-
-// La fel, pentru "Ultimul examen": `pending: { step: 'prefLastExam' }`.
-export const PREF_LAST_EXAM_PROMPT = `🗓 ${escapeMarkdownV2('Scrie data ultimului examen susținut (DD.MM.YYYY), sau 0 ca să o ștergi.')}`;
 
 // Dupa un examen picat, urmatoarea incercare se poate da abia peste atatea zile. Pragul e per tip
 // de examen, deci un singur camp "De la" nu ajunge -- din data ultimului examen se calculeaza
@@ -167,7 +157,7 @@ export function togglePref(prefs, path) {
  */
 export function parsePrefDateInput(text) {
   const v = text.trim();
-  if (v === '0' || /^(sterge|șterge|clear)$/i.test(v)) return { ok: true, date: null };
+  if (v === '0' || /^(sterge|șterge|clear|delete|удалить)$/i.test(v)) return { ok: true, date: null };
 
   let year, month, day;
   const iso = v.match(/^(\d{4})-(\d{2})-(\d{2})$/);
@@ -195,90 +185,57 @@ export function isWindowExpired(prefs, now = new Date()) {
   return Boolean(prefs.before) && prefs.before < getLocalDateString(now);
 }
 
-export function buildSettingsKeyboard(prefs, now = new Date()) {
+export function buildSettingsKeyboard(prefs, now = new Date(), lang = DEFAULT_LANG) {
+  const toggle = (on, key, data) => ({ text: toggleLabel(on, t(lang, key)), callback_data: `pref:${data}` });
+  const location = (id, name) => ({ text: toggleLabel(prefs.locations[id], name), callback_data: `pref:loc:${id}` });
+  const gearbox = (id, key) => ({ text: `${prefs.gearbox === id ? '🔘' : '⚪'} ${t(lang, key)}`, callback_data: `pref:gear:${id}` });
+  const date = (key, value, data, warn = '') => ({
+    text: `${t(lang, key, value ? formatDateHuman(value, lang) : '—')}${warn}`,
+    callback_data: `pref:${data}`,
+  });
   return {
     inline_keyboard: [
-      ...(prefs.paused ? [[{ text: '▶️ Pornește alertele', callback_data: 'pref:resume' }]] : []),
-      [
-        { text: toggleLabel(prefs.teoretic, 'Teoretic'), callback_data: 'pref:teoretic' },
-        { text: toggleLabel(prefs.practic, 'Practic'), callback_data: 'pref:practic' },
-      ],
-      [
-        { text: toggleLabel(prefs.obisnuit, 'Obișnuit'), callback_data: 'pref:obisnuit' },
-        { text: toggleLabel(prefs.urgent, 'Urgent'), callback_data: 'pref:urgent' },
-      ],
-      [
-        { text: `${prefs.gearbox === 'mecanica' ? '🔘' : '⚪'} Cutie mecanică`, callback_data: 'pref:gear:mecanica' },
-        { text: `${prefs.gearbox === 'automata' ? '🔘' : '⚪'} Cutie automată`, callback_data: 'pref:gear:automata' },
-      ],
-      [
-        { text: toggleLabel(prefs.locations.radautanu, 'Rădăuțanu'), callback_data: 'pref:loc:radautanu' },
-        { text: toggleLabel(prefs.locations.ieasilor, 'Ieșilor'), callback_data: 'pref:loc:ieasilor' },
-        { text: toggleLabel(prefs.locations.salcamilor, 'Salcâmilor'), callback_data: 'pref:loc:salcamilor' },
-      ],
-      [
-        {
-          text: prefs.from ? `📅 De la: ${formatDateHuman(prefs.from)}` : '📅 De la: oricând',
-          callback_data: 'pref:from',
-        },
-      ],
-      [
-        {
-          text: prefs.before ? `📅 Până la: ${formatDateHuman(prefs.before)}${isWindowExpired(prefs, now) ? ' ⚠️ a trecut' : ''}` : '📅 Până la: oricând',
-          callback_data: 'pref:before',
-        },
-      ],
-      [
-        {
-          text: prefs.lastExam ? `🗓 Ultimul examen: ${formatDateHuman(prefs.lastExam)}` : '🗓 Ultimul examen: nesetat',
-          callback_data: 'pref:lastexam',
-        },
-      ],
+      ...(prefs.paused ? [[{ text: t(lang, 'btnResume'), callback_data: 'pref:resume' }]] : []),
+      [toggle(prefs.teoretic, 'btnTheory', 'teoretic'), toggle(prefs.practic, 'btnPractical', 'practic')],
+      [toggle(prefs.obisnuit, 'btnRegular', 'obisnuit'), toggle(prefs.urgent, 'btnUrgent', 'urgent')],
+      // Cutia si filialele se aplica doar la practic: fara el, butoanele n-ar face nimic.
+      ...(prefs.practic
+        ? [
+            [gearbox('mecanica', 'btnManual'), gearbox('automata', 'btnAutomatic')],
+            [location('radautanu', 'Rădăuțanu'), location('ieasilor', 'Ieșilor'), location('salcamilor', 'Salcâmilor')],
+          ]
+        : []),
+      [date('btnFrom', prefs.from, 'from'), date('btnBefore', prefs.before, 'before', isWindowExpired(prefs, now) ? ' ⚠️' : '')],
+      [date('btnLastExam', prefs.lastExam, 'lastexam')],
+      [{ text: `🌐 ${LANG_NAMES[lang]}`, callback_data: 'lang:ask' }],
     ],
   };
 }
 
-export function buildSettingsSummary(checkLine = '') {
-  return [
-    `⚙️ *${escapeMarkdownV2('Setările tale')}*`,
-    '',
-    escapeMarkdownV2('Apasă un buton ca să pornești/oprești. Doar ce e ✅ apare la /acum și în alertele automate. Cutia de viteze (mecanică sau automată) și filialele se aplică doar la practic. „De la" și „Până la" (opționale) aleg intervalul de zile pentru care primești alerte; poți seta doar una dintre ele. Cu „Ultimul examen" + „Până la", primești alerte doar pentru date între cele două (ex: 25–28 dec). Doar cu „Ultimul examen", datele din primele 5 zile (teoretic) sau 10 zile (practic) după examen sunt ascunse. Primești alertă doar când se deschide o zi mai devreme decât cea mai apropiată zi rezervabilă știută, niciodată pentru zile noi mai târzii.'),
-    ...(checkLine ? ['', escapeMarkdownV2(checkLine)] : []),
-  ].join('\n');
+export function buildSettingsSummary(checkLine = '', lang = DEFAULT_LANG) {
+  return [`⚙️ *${tm(lang, 'settingsTitle')}*`, ...(checkLine ? [escapeMarkdownV2(checkLine)] : [])].join('\n');
 }
 
 /**
  * Linia din /setari care spune cat de des se fac verificarile automate. `intervalSeconds` = cat
  * dureaza intre doua verificari ale acestui chat.
  */
-export function buildCheckLine(prefs, intervalSeconds) {
-  if (prefs.paused) return '⏸ Alertele sunt oprite (ai apăsat „Am programat”).';
-  const count = selectCategories(prefs).length;
-  if (count === 0) return '⏱ Nu urmărești nicio categorie, deci nu verific nimic automat.';
-  const what = count === 1 ? '1 categorie' : `${count} categorii`;
-  return `⏱ Verific automat cam la ${Math.round(intervalSeconds / 60)} min (${what}). Cu mai puține bifate verific mai des.`;
+export function buildCheckLine(prefs, intervalSeconds, lang = DEFAULT_LANG) {
+  if (prefs.paused) return `⏸ ${t(lang, 'alertsOff')}`;
+  if (selectCategories(prefs).length === 0) return t(lang, 'checkNothing');
+  return t(lang, 'checkEvery', Math.round(intervalSeconds / 60));
 }
 
 /** Linie de context pentru /acum cand exista o fereastra de date; '' altfel. */
-export function buildTargetNote(prefs, now = new Date()) {
+export function buildTargetNote(prefs, now = new Date(), lang = DEFAULT_LANG) {
   const { from, before, lastExam } = prefs;
-  if (prefs.paused) return `⏸ ${escapeMarkdownV2('Alertele automate sunt oprite (ai apăsat „Am programat”). Le pornești din /setari.')}`;
-  if (isWindowExpired(prefs, now)) {
-    return `⚠️ ${escapeMarkdownV2(`„Până la" (${formatDateHuman(before)}) a trecut, deci nu mai primești alerte. Schimbă data din /setari.`)}`;
-  }
+  const human = (date) => formatDateHuman(date, lang);
+  if (prefs.paused) return tm(lang, 'notePaused');
+  if (isWindowExpired(prefs, now)) return tm(lang, 'noteExpired', human(before));
   const start = [from, lastExam].filter(Boolean).sort().at(-1) ?? null;
-  if (before && start) {
-    return `🎯 ${escapeMarkdownV2(`Doar date între ${formatDateHuman(start)} și ${formatDateHuman(before)}`)}`;
-  }
-  const lines = [];
-  if (lastExam) {
-    const t = formatDateHuman(addDays(lastExam, MIN_GAP_DAYS.teoretic));
-    const p = formatDateHuman(addDays(lastExam, MIN_GAP_DAYS.practic));
-    lines.push(`🗓 ${escapeMarkdownV2(`După examenul din ${formatDateHuman(lastExam)}: teoretic de la ${t}, practic de la ${p}`)}`);
-  }
-  if (from) lines.push(`🎯 ${escapeMarkdownV2(`Doar date de la ${formatDateHuman(from)}`)}`);
-  if (before) lines.push(`🎯 ${escapeMarkdownV2(`Doar date până la ${formatDateHuman(before)}`)}`);
-  return lines.join('\n');
+  if (before && start) return escapeMarkdownV2(`🎯 ${human(start)} – ${human(before)}`);
+  if (before) return tm(lang, 'noteUntil', human(before));
+  // Dupa examen, pauza difera pe tip; minDateFor tine cont si de „De la".
+  if (lastExam) return tm(lang, 'noteAfterExam', ...['teoretic', 'practic'].map((examType) => human(minDateFor({ examType }, prefs))));
+  return from ? tm(lang, 'noteFrom', human(from)) : '';
 }
-
-export const NO_CATEGORIES_MESSAGE = `⚠️ ${escapeMarkdownV2('Nu ai nicio categorie activă. Apasă /setari și alege ce vrei să urmărești.')}`;

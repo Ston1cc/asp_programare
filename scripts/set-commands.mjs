@@ -7,34 +7,45 @@
 // Rulare: node --env-file=.env scripts/set-commands.mjs
 
 import { loadConfig } from '../src/config.js';
+import { DEFAULT_LANG, LANGS, t } from '../src/i18n.js';
 import { setMyCommands } from '../src/telegram.js';
 
 const cfg = loadConfig();
 
-const ALL_COMMANDS = [
-  { command: 'acum', description: 'Verifică live cele mai apropiate date la examen' },
-  { command: 'setari', description: 'Alege ce categorii/filiale/dată-țintă apar la /acum și în alerte' },
-  { command: 'inregistrare', description: 'Introdu IDNP/serie/dată ca să folosești botul în numele tău' },
-  { command: 'notificari', description: 'Pornește/oprește notificările automate' },
-  { command: 'sterge', description: 'Șterge datele tale salvate și retrage acordul' },
-  { command: 'confidentialitate', description: 'Ce date păstrez, cât timp și cum le ștergi' },
-  { command: 'platit', description: 'Anunță că ai plătit (poți trimite și chitanța)' },
-  { command: 'help', description: 'Lista comenzilor disponibile' },
-];
+const ALL_COMMANDS = {
+  acum: 'helpNow',
+  setari: 'helpSettings',
+  notificari: 'helpNotify',
+  inregistrare: 'helpRegister',
+  limba: 'helpLanguage',
+  confidentialitate: 'helpPrivacy',
+  sterge: 'helpDelete',
+  platit: 'helpPaid',
+  help: 'helpHelp',
+};
+
+const commandsIn = (lang) =>
+  Object.entries(ALL_COMMANDS).map(([command, key]) => ({ command, description: t(lang, key) }));
 
 const OWNER_COMMANDS = [
-  { command: 'acum', description: 'Verifică live cele mai apropiate date la examen' },
-  { command: 'status', description: 'Starea checker-ului, limita ASP și invitații' },
-  { command: 'statistici', description: 'Când apar de obicei locurile + cadența adaptivă' },
-  { command: 'setari', description: 'Alege ce categorii/filiale/dată-țintă apar la /acum și în alerte' },
-  { command: 'utilizatori', description: 'Listează persoanele cu acces aprobat' },
-  { command: 'cereri', description: 'Listează toate cererile de acces' },
-  { command: 'revoca', description: 'Revocă accesul unei persoane (revoca <chat_id>)' },
-  { command: 'help', description: 'Lista comenzilor disponibile' },
+  { command: 'acum', description: 'cele mai apropiate date' },
+  { command: 'setari', description: 'setări' },
+  { command: 'status', description: 'starea verificărilor' },
+  { command: 'statistici', description: 'când apar locurile' },
+  { command: 'cereri', description: 'cereri de acces' },
+  { command: 'utilizatori', description: 'acces aprobat' },
+  { command: 'revoca', description: 'retrage accesul: /revoca <chat_id>' },
+  { command: 'limba', description: 'limba' },
+  { command: 'help', description: 'comenzi' },
 ];
 
-await setMyCommands(cfg.telegram.botToken, ALL_COMMANDS);
-console.log('Setate comenzile default (toata lumea):', ALL_COMMANDS.map((c) => c.command).join(', '));
+// Lista implicita (romana), apoi cate una pentru cei cu Telegram in rusa / engleza. Meniul urmeaza limba
+// aplicatiei Telegram, nu /limba.
+await setMyCommands(cfg.telegram.botToken, commandsIn(DEFAULT_LANG));
+for (const lang of LANGS.filter((l) => l !== DEFAULT_LANG)) {
+  await setMyCommands(cfg.telegram.botToken, commandsIn(lang), undefined, lang);
+}
+console.log('Setate comenzile pentru toata lumea:', Object.keys(ALL_COMMANDS).join(', '), `(${LANGS.join(', ')})`);
 
 await setMyCommands(cfg.telegram.botToken, OWNER_COMMANDS, { type: 'chat', chat_id: cfg.telegram.chatId });
 console.log('Setate comenzile pentru proprietar (chat', cfg.telegram.chatId, '):', OWNER_COMMANDS.map((c) => c.command).join(', '));
