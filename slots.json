@@ -1,7 +1,7 @@
 {
-  "lastRun": "2027-01-01T20:02:13.513Z",
+  "lastRun": "2027-01-01T21:02:58.267Z",
   "lastHeartbeatDate": "2026-12-16",
-  "consecutiveFailures": 446,
+  "consecutiveFailures": 455,
   "unread": [
     "Practic urgent — Salcâmilor 28"
   ],
@@ -173,5 +173,5 @@
       223
     ]
   },
-  "nextIntervalSeconds": 405
+  "nextIntervalSeconds": 223
 }
